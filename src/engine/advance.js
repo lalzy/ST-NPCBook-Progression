@@ -30,7 +30,7 @@ export function previewPostAdvancePool(rawState, rawRules, sheetComputed = null)
     pool[resKey] = (Number(pool[resKey]) || 0) - cost;
   }
 
-  const nextVars = { ...vars, LEVEL: nextLevel, Level: nextLevel };
+  const nextVars = { ...vars, LEVEL: nextLevel, Level: nextLevel, NEXT_LEVEL: nextLevel, NextLevel: nextLevel, PREV_LEVEL: st.level };
   for (const res of r.resources) {
     if (res.perAdvance) {
       const grant = evalFormula(res.perAdvance, nextVars, 0);
@@ -52,7 +52,13 @@ export function previewPostAdvancePool(rawState, rawRules, sheetComputed = null)
 
 export function activeCategories(rawState, rawRules, sheetComputed = null) {
   const r = normalizeRules(rawRules);
-  const vars = buildFormulaVars(rawState, r, sheetComputed);
+  const st = normalizeProgressionState(rawState, r);
+  const nextLevel = r.trackLevel ? st.level + 1 : st.level;
+  const vars = {
+    ...buildFormulaVars(st, r, sheetComputed),
+    NEXT_LEVEL: nextLevel,
+    NextLevel: nextLevel,
+  };
   return r.categories.filter(cat => {
     if (!cat.availableWhen) return true;
     return evalFormula(cat.availableWhen, vars, 0) > 0;

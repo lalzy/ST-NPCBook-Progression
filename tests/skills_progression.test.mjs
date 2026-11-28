@@ -51,3 +51,28 @@ test('reproduces exact debug snapshot: User at 1500 XP with Broadsword (pts: 20,
   assert.equal(commit.nextState.resources.xp, 500);
   assert.deepEqual(commit.patch.skills, [{ name: 'Broadsword', levelDelta: 1 }]);
 });
+
+test('Core Threshold XP grants 1 attribute budget on every even target level (1->2, 3->4, 5->6) and 0 on odd (2->3, 4->5)', () => {
+  const expectedAttrBudget = {
+    1: 1, // 1 -> 2 (even)
+    2: 0, // 2 -> 3 (odd)
+    3: 1, // 3 -> 4 (even)
+    4: 0, // 4 -> 5 (odd)
+    5: 1, // 5 -> 6 (even)
+  };
+
+  for (const [lvlStr, expBudget] of Object.entries(expectedAttrBudget)) {
+    const lvl = Number(lvlStr);
+    const st = defaultProgressionState(CORE_XP_TEMPLATE);
+    st.level = lvl;
+    st.resources.xp = lvl * 1000;
+
+    const draft = createDraft();
+    if (expBudget > 0) draft.attrs = { DX: 1 };
+    else draft.skills['Broadsword'] = { name: 'Broadsword', isNew: false, delta: 1 };
+
+    const res = evaluateDraft(st, draft, CORE_XP_TEMPLATE);
+    assert.equal(res.valid, true, `Level ${lvl} -> ${lvl + 1} failed: ${res.errors.join('; ')}`);
+    assert.equal(res.budgets.attrs ?? 0, expBudget, `Level ${lvl} -> ${lvl + 1} expected attrs budget ${expBudget}, got ${res.budgets.attrs}`);
+  }
+});
