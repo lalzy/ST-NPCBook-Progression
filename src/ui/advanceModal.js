@@ -1,5 +1,6 @@
 // Floating rules-driven Advancement Popup Modal with Minimize / Maximize / Restore / Close window controls.
-import { EXT_ID } from '../core/constants.js';
+import { EXT_ID, VERSION } from '../core/constants.js';
+import { isDebugEnabled, debugLog, buildDebugSnapshot } from '../core/debug.js';
 import { activeRules } from '../core/settings.js';
 import { normalizeProgressionState } from '../engine/state.js';
 import {
@@ -7,6 +8,7 @@ import {
   activeCategories,
   evaluateDraft,
   buildCommitPayload,
+  previewSkillLevel,
 } from '../engine/advance.js';
 import {
   getSheetLibrary,
@@ -63,7 +65,7 @@ export function openAdvanceModal(charKey, onCommitted = null) {
   const charName = getCharName(charKey);
   let draft = createDraft();
   let searchFilter = { traits: '', abilities: '' };
-  let win = 'normal'; // 'normal' (popup card) | 'max' (fullscreen) | 'min' (minimized bar)
+  let win = 'normal';
 
   const overlay = document.createElement('div');
   overlay.id = MODAL_ID;
@@ -72,7 +74,6 @@ export function openAdvanceModal(charKey, onCommitted = null) {
   overlay.setAttribute('aria-modal', 'true');
   document.body.appendChild(overlay);
 
-  // Clicking outside the popup card in normal mode closes it (matching NPC Book modals)
   overlay.addEventListener('click', (e) => {
     if (e.target === overlay && win === 'normal') closeAdvanceModal();
   });
@@ -128,7 +129,6 @@ export function openAdvanceModal(charKey, onCommitted = null) {
     const evalRes = evaluateDraft(st, draft, r, sCtx);
     const cats = activeCategories(st, r, computed);
 
-    // Header budget pills: earned resources + ruleset-defined category pick allowances
     const budgetParts = r.resources.map(res => {
       const rem = evalRes.remaining[res.key] ?? 0;
       return `${esc(res.label)}: <b class="${rem < 0 ? 'npcb-prog-err' : ''}">${rem}</b>`;
@@ -228,24 +228,26 @@ export function openAdvanceModal(charKey, onCommitted = null) {
 
         const existingRows = [...allNames].map(name => {
           const existing = sheetSkills.find(s => lc(s.name) === lc(name));
+          const libSk = libSkills.find(s => lc(s.name) === lc(name)) || null;
           const stEntry = draft.skills[name] || { name, isNew: !existing, delta: 0 };
-          const compSk = (computed?.skills || []).find(s => lc(s.name) === lc(name));
-          const curVal = compSk?.level ?? existing?.level ?? existing?.points ?? 0;
-          const nextVal = Number(curVal) + stEntry.delta;
+          const prev = previewSkillLevel(name, stEntry, sheet, computed, sheetRules, libSk, sCtx.skillLevelFor);
           const disableSub = stEntry.delta <= cat.minDelta;
           const atCap = stEntry.delta >= cat.maxPerAdvance
             || (!existing && !cat.allowNew)
             || (existing && !cat.allowExisting)
             || (catBudget !== null && catBudget !== undefined && catUsed >= catBudget);
+          const subNote = cat.useSheetSkillCosts && sheetRules.skillsUsePoints
+            ? 'Sheet point table'
+            : (cCost || (stEntry.delta > 0 ? `+${stEntry.delta} rank${stEntry.delta === 1 ? '' : 's'}` : `Current: ${prev.current}`));
           return `
             <div class="npcb-prog-item">
               <div class="npcb-prog-item-info">
                 <b>${esc(name)} ${!existing ? '<span class="npcb-prog-tag">NEW</span>' : ''}</b>
-                <small>${cat.useSheetSkillCosts && sheetRules.skillsUsePoints ? 'Sheet point table' : cCost}</small>
+                <small>${subNote}</small>
               </div>
               <div class="npcb-prog-stepper">
                 <button type="button" class="menu_button" data-cat="skill" data-name="${esc(name)}" data-dir="-1" ${disableSub ? 'disabled' : ''}>−</button>
-                <span class="npcb-prog-val ${stEntry.delta > 0 ? 'npcb-prog-changed' : ''}">${nextVal}</span>
+                <span class="npcb-prog-val ${stEntry.delta > 0 ? 'npcb-prog-changed' : ''}">${prev.next}</span>
                 <button type="button" class="menu_button" data-cat="skill" data-name="${esc(name)}" data-dir="1" ${atCap ? 'disabled' : ''}>+</button>
               </div>
             </div>
@@ -276,7 +278,7 @@ export function openAdvanceModal(charKey, onCommitted = null) {
         const selected = draft[kind] || [];
         const lib = getSheetLibrary(kind);
         const query = lc(searchFilter[kind]);
-        const atCap = (cat.maxPicks !== null && selected.length >= cat.maxPicks)
+        const atCap = (typeof cat.maxPicks === 'number' && cat.maxPicks > 0 && selected.length >= cat.maxPicks)
           || (catBudget !== null && catBudget !== undefined && catUsed >= catBudget);
 
         const eligible = lib.filter(entry => {
@@ -334,6 +336,25 @@ export function openAdvanceModal(charKey, onCommitted = null) {
       ? `<div class="npcb-prog-errors">${evalRes.errors.map(e => `<div>• ${esc(e)}</div>`).join('')}</div>`
       : '';
 
+    const debugCard = isDebugEnabled() ? `
+      <details class="npcb-prog-panel npcb-prog-debug-panel" open>
+        <summary style="cursor:pointer;font-weight:700">Debug · Advancement Inspector (v${esc(VERSION)})</summary>
+        <pre class="npcb-prog-dbg-pre">${esc(JSON.stringify(buildDebugSnapshot({
+          charKey,
+          charName,
+          progressionState: st,
+          draft,
+          evaluation: evalRes,
+          sheetSummary: {
+            attrs: sheet.attrs,
+            skills: sheet.skills,
+            traits: (sheet.traits || []).map(t => t.name),
+            abilities: (sheet.abilities || []).map(a => a.name),
+          },
+        }), null, 2))}</pre>
+      </details>
+    ` : '';
+
     overlay.innerHTML = `
       <div class="npcb-prog-shell">
         <div class="npcb-prog-mhead">
@@ -351,6 +372,7 @@ export function openAdvanceModal(charKey, onCommitted = null) {
             ${autoCard}
           </div>
           ${errBanner}
+          ${debugCard}
         </div>
 
         <div class="npcb-prog-mfoot">
@@ -460,8 +482,10 @@ export function openAdvanceModal(charKey, onCommitted = null) {
         return;
       }
 
+      debugLog('advance:commit-attempt', { charKey, patch: commit.patch, nextState: commit.nextState });
       if (Object.keys(commit.patch).length > 0) {
         const res = applySheetChanges(charKey, commit.patch);
+        debugLog('advance:sheet-result', res);
         if (!res.ok) {
           globalThis.toastr?.error?.(res.error || 'Failed to update Character Sheet.', 'Progression');
           return;
@@ -496,7 +520,6 @@ export function openAdvanceModal(charKey, onCommitted = null) {
       win = 'normal';
       render();
     }));
-    // Double-clicking the header toggles between normal popup and fullscreen (like desktop windows)
     overlay.querySelector('.npcb-prog-mhead')?.addEventListener('dblclick', (e) => {
       if (e.target.closest('button')) return;
       win = win === 'max' ? 'normal' : 'max';

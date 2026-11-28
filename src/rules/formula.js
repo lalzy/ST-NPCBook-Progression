@@ -1,7 +1,4 @@
 // Safe recursive-descent arithmetic & comparison evaluator (no eval or Function).
-// Supports numbers, + - * / %, parentheses, unary minus, comparisons (< <= > >= == !=),
-// functions (floor, ceil, round, min, max, abs, sqrt, if), and braced variables ({LEVEL}, {xp}, etc.).
-
 const KEY_RX = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 function tokenize(expr) {
@@ -12,7 +9,6 @@ function tokenize(expr) {
     const ch = s[i];
     if (/\s/.test(ch)) { i++; continue; }
 
-    // Braced variable: {LEVEL}, {xp}, {A_ST}
     if (ch === '{') {
       const end = s.indexOf('}', i + 1);
       if (end < 0) throw new Error('Unclosed {variable}');
@@ -23,7 +19,6 @@ function tokenize(expr) {
       continue;
     }
 
-    // Number literal
     if (/[0-9]/.test(ch) || (ch === '.' && /[0-9]/.test(s[i + 1] || ''))) {
       const m = /^[0-9]+(?:\.[0-9]+)?|^\.[0-9]+/.exec(s.slice(i));
       if (!m) throw new Error(`Invalid number at "${s.slice(i, i + 8)}"`);
@@ -32,7 +27,6 @@ function tokenize(expr) {
       continue;
     }
 
-    // Two-char comparison operators
     const two = s.slice(i, i + 2);
     if (['<=', '>=', '==', '!='].includes(two)) {
       tokens.push({ type: 'op', value: two });
@@ -40,14 +34,12 @@ function tokenize(expr) {
       continue;
     }
 
-    // Single-char operators & delimiters
     if ('+-*/%<>(),'.includes(ch)) {
       tokens.push({ type: ch === '(' || ch === ')' || ch === ',' ? ch : 'op', value: ch });
       i++;
       continue;
     }
 
-    // Identifier (function name or logical keyword)
     if (/[A-Za-z_]/.test(ch)) {
       const m = /^[A-Za-z_][A-Za-z0-9_]*/.exec(s.slice(i));
       const word = m[0];
@@ -210,10 +202,6 @@ function parseAndEval(tokens, vars) {
   return result;
 }
 
-/**
- * Evaluate a formula string against `vars`.
- * Returns `fallback` when the formula is empty or fails at runtime.
- */
 export function evalFormula(expr, vars = {}, fallback = 0) {
   if (typeof expr === 'number') return Number.isFinite(expr) ? expr : fallback;
   const s = String(expr ?? '').trim();
@@ -227,9 +215,6 @@ export function evalFormula(expr, vars = {}, fallback = 0) {
   }
 }
 
-/**
- * Validate formula syntax (with dummy variables = 1). Returns null when valid, or an error string.
- */
 export function formulaError(expr) {
   if (typeof expr === 'number') return Number.isFinite(expr) ? null : 'Not a finite number';
   const s = String(expr ?? '').trim();

@@ -5,6 +5,7 @@ import { normalizeProgressionState, buildFormulaVars, evaluateReadiness } from '
 
 const copy = (o) => JSON.parse(JSON.stringify(o ?? null));
 const lc = (s) => String(s ?? '').trim().toLowerCase();
+const given = (v) => v !== '' && v !== null && v !== undefined && Number.isFinite(Number(v));
 
 export function createDraft() {
   return {
@@ -58,15 +59,11 @@ export function activeCategories(rawState, rawRules, sheetComputed = null) {
   });
 }
 
-/**
- * Evaluate each active category's ruleset-defined pick budget (if any) at `nextVars`.
- * Returns `{ budgets: { [catId]: number | null }, sharedBudgets: { [poolName]: number } }`.
- */
 export function evaluateCategoryBudgets(cats, nextVars) {
   const budgets = {};
   const sharedBudgets = {};
   for (const cat of cats) {
-    if (cat.budget !== '') {
+    if (cat.budget !== '' && cat.budget !== null && cat.budget !== undefined) {
       const b = Math.max(0, Math.floor(evalFormula(cat.budget, nextVars, 0)));
       budgets[cat.id] = b;
       if (cat.sharedPool) {
@@ -79,11 +76,6 @@ export function evaluateCategoryBudgets(cats, nextVars) {
   return { budgets, sharedBudgets };
 }
 
-/**
- * Produce a clean human-readable summary of what awaits the character on advancement,
- * strictly derived from the active ruleset (used in the scene card popover).
- * Example lines: ["+1 Attribute", "+2 Skill Ranks", "+1 Ability / Trait"]
- */
 export function describeWaitingAdvancement(rawState, rawRules, sheetComputed = null) {
   const r = normalizeRules(rawRules);
   const st = normalizeProgressionState(rawState, r);
@@ -93,7 +85,6 @@ export function describeWaitingAdvancement(rawState, rawRules, sheetComputed = n
 
   const lines = [];
 
-  // 1. Automatic attribute & secondary stat grants
   for (const [k, d] of Object.entries(r.autoGrants?.attrs || {})) {
     lines.push(`${d > 0 ? '+' : ''}${d} ${k}`);
   }
@@ -101,7 +92,6 @@ export function describeWaitingAdvancement(rawState, rawRules, sheetComputed = n
     lines.push(`${d > 0 ? '+' : ''}${d} ${k}`);
   }
 
-  // 2. Category allowances defined in the ruleset (deduplicating sharedPools)
   const seenPools = new Set();
   for (const cat of cats) {
     if (cat.sharedPool) {
@@ -122,7 +112,7 @@ export function describeWaitingAdvancement(rawState, rawRules, sheetComputed = n
         return `${val} ${rLabel}`;
       });
       lines.push(`${cat.label} (${costParts.join(', ')})`);
-    } else if (cat.maxPicks !== null) {
+    } else if (typeof cat.maxPicks === 'number' && cat.maxPicks > 0) {
       const plural = cat.maxPicks === 1 || unit.endsWith('s') ? unit : `${unit}s`;
       lines.push(`+${cat.maxPicks} ${plural}`);
     } else {
@@ -135,6 +125,52 @@ export function describeWaitingAdvancement(rawState, rawRules, sheetComputed = n
   }
 
   return { nextLevel, pool, lines };
+}
+
+function defaultDiffName(sheetRules) {
+  const first = sheetRules?.skillDifficulties?.[0];
+  return first?.name || first?.key || '';
+}
+
+function diffModifier(sheetRules, diffName) {
+  const target = lc(diffName);
+  if (!target) return 0;
+  const hit = (sheetRules?.skillDifficulties || []).find(d => lc(d?.name || d?.key) === target);
+  return Number(hit?.base) || 0;
+}
+
+export function previewSkillLevel(name, entry, sheet, computed, sheetRules, skillLibEntry = null, skillLevelFor = null) {
+  const existing = (sheet?.skills || []).find(s => lc(s.name) === lc(name));
+  const compSk = (computed?.skills || []).find(s => lc(s.name) === lc(name));
+  const delta = Math.round(Number(entry?.delta) || 0);
+
+  if (compSk && given(compSk.level)) {
+    const cur = Number(compSk.level);
+    return { current: cur, next: cur + delta, isNew: !existing };
+  }
+  if (existing && given(existing.level)) {
+    const cur = Number(existing.level);
+    return { current: cur, next: cur + delta, isNew: false };
+  }
+
+  const attrKey = entry?.attr || existing?.attr || skillLibEntry?.attr || sheetRules?.skillAttrs?.[0] || '';
+  const diff = entry?.diff || existing?.diff || skillLibEntry?.diff || defaultDiffName(sheetRules);
+  const attrVal = Number(computed?.attrs?.[attrKey] ?? sheet?.attrs?.[attrKey]);
+  const dBase = diffModifier(sheetRules, diff);
+
+  if (Number.isFinite(attrVal)) {
+    if (sheetRules?.skillsUsePoints && typeof skillLevelFor === 'function') {
+      const firstPts = sheetRules.skillCosts?.[0]?.pts ?? 1;
+      const lowRel = skillLevelFor(diff, firstPts);
+      const baseRel = Number.isFinite(lowRel) ? lowRel : dBase;
+      const cur = attrVal + baseRel - 1;
+      return { current: cur, next: attrVal + baseRel + Math.max(0, delta - 1), isNew: !existing };
+    }
+    const cur = attrVal + dBase;
+    return { current: cur, next: cur + delta, isNew: !existing };
+  }
+
+  return { current: 0, next: delta, isNew: !existing };
 }
 
 export function evaluateDraft(rawState, draft, rawRules, sheetCtx = {}) {
@@ -175,7 +211,7 @@ export function evaluateDraft(rawState, draft, rawRules, sheetCtx = {}) {
 
   const checkCategoryLimit = (cat, picks) => {
     categoryPicks[cat.id] = picks;
-    if (cat.maxPicks !== null && picks > cat.maxPicks) {
+    if (typeof cat.maxPicks === 'number' && cat.maxPicks > 0 && picks > cat.maxPicks) {
       errors.push(`${cat.label}: selected ${picks}, max allowed is ${cat.maxPicks}.`);
     }
     if (cat.sharedPool) {
@@ -250,9 +286,9 @@ export function evaluateDraft(rawState, draft, rawRules, sheetCtx = {}) {
 
     if (skillCat.useSheetSkillCosts && sheetRules.skillsUsePoints && skillPointsFor) {
       const existing = (sheet?.skills || []).find(s => lc(s.name) === lc(name));
-      const diff = entry.diff || existing?.diff || sheetRules.skillDifficulties?.[0]?.key || '';
-      const curPts = Number(existing?.points) || 0;
-      const curRel = Number.isFinite(Number(existing?.points))
+      const diff = entry.diff || existing?.diff || defaultDiffName(sheetRules);
+      const curPts = Number(existing?.points ?? existing?.pts) || 0;
+      const curRel = (given(existing?.points) || given(existing?.pts))
         ? (sheetCtx.skillLevelFor ? sheetCtx.skillLevelFor(diff, curPts) : null)
         : null;
       const startRel = curRel === null ? -1 : curRel;
@@ -289,7 +325,6 @@ export function evaluateDraft(rawState, draft, rawRules, sheetCtx = {}) {
     addCost(abilityCat.cost, abilityList.length);
   }
 
-  // Check sharedPool allowances across combined categories
   for (const [poolName, allowed] of Object.entries(sharedBudgets)) {
     const used = sharedPicksUsed[poolName] || 0;
     if (used > allowed) {
@@ -361,18 +396,29 @@ export function buildCommitPayload(rawState, draft, rawRules, sheetCtx = {}) {
     patch.secMode = 'delta';
   }
 
-  const skillCat = r.categories.find(c => c.kind === 'skills');
+  const sheet = sheetCtx.sheet || null;
+  const computed = sheetCtx.computed || null;
+  const sheetRules = sheetCtx.sheetRules || {};
   const skills = [];
+
   for (const [name, entry] of Object.entries(d.skills || {})) {
     const delta = Math.round(Number(entry?.delta) || 0);
     if (!delta) continue;
     const ch = { name };
     if (entry.attr) ch.attr = entry.attr;
     if (entry.diff) ch.diff = entry.diff;
-    if (skillCat?.useSheetSkillCosts && sheetCtx.sheetRules?.skillsUsePoints) {
-      ch.levelDelta = delta;
-    } else if (sheetCtx.sheetRules?.skillsUsePoints) {
-      ch.pointsDelta = delta;
+
+    const existing = (sheet?.skills || []).find(s => lc(s.name) === lc(name));
+    const hasPts = given(existing?.points) || given(existing?.pts);
+    if (sheetRules.skillsUsePoints && existing && !hasPts && given(existing.level)) {
+      const attrKey = existing.attr || entry.attr || sheetRules.skillAttrs?.[0] || '';
+      const attrVal = Number(computed?.attrs?.[attrKey] ?? sheet?.attrs?.[attrKey]);
+      if (Number.isFinite(attrVal)) {
+        const curRel = Number(existing.level) - attrVal;
+        ch.setLevel = curRel + delta;
+      } else {
+        ch.levelDelta = delta;
+      }
     } else {
       ch.levelDelta = delta;
     }

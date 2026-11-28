@@ -13,11 +13,6 @@ function parseBool(v) {
   return null;
 }
 
-/**
- * Apply an AI `<npcs>` tracker entry (or greeting entry) to a character's progression state.
- * Only processes keys listed in `rules.trackerKeys` (or a nested `entry.progression` object).
- * Returns `{ state, changed: boolean }`.
- */
 export function applyTrackerAwards(rawState, entry, rawRules) {
   const r = normalizeRules(rawRules);
   const st = normalizeProgressionState(rawState, r);
@@ -65,9 +60,6 @@ export function applyTrackerAwards(rawState, entry, rawRules) {
   return { state: st, changed };
 }
 
-/**
- * Manual override: add or subtract `delta` from a resource (clamped at 0).
- */
 export function adjustResource(rawState, resourceKey, delta, rawRules) {
   const r = normalizeRules(rawRules);
   const st = normalizeProgressionState(rawState, r);
@@ -85,9 +77,6 @@ export function adjustResource(rawState, resourceKey, delta, rawRules) {
   return st;
 }
 
-/**
- * Manual override: set an exact value for a resource.
- */
 export function setResourceValue(rawState, resourceKey, value, rawRules) {
   const r = normalizeRules(rawRules);
   const st = normalizeProgressionState(rawState, r);
@@ -97,9 +86,6 @@ export function setResourceValue(rawState, resourceKey, value, rawRules) {
   return st;
 }
 
-/**
- * Manual override: toggle or set a contextual gate (e.g. `rest_zone`).
- */
 export function setGateValue(rawState, gateKey, value, rawRules) {
   const r = normalizeRules(rawRules);
   const st = normalizeProgressionState(rawState, r);

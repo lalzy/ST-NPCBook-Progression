@@ -101,7 +101,6 @@
   overflow: hidden;
 }
 
-/* Fullscreen mode */
 .npcb-prog-overlay.npcb-prog-win-max {
   padding: 0;
   background: var(--SmartThemeBlurTintColor, #15161a);
@@ -116,7 +115,6 @@
   box-shadow: none;
 }
 
-/* Minimized mode: compact floating bar at bottom-right; backdrop lets chat clicks pass through */
 .npcb-prog-overlay.npcb-prog-win-min {
   background: transparent;
   backdrop-filter: none;
@@ -318,3 +316,22 @@
 .npcb-prog-ok { color: #6c6; }
 .npcb-prog-warn { color: #e9a84c; }
 .npcb-prog-err { color: #e57373; }
+
+/* Debug panel */
+.npcb-prog-debug-panel {
+  border: 1px dashed var(--SmartThemeQuoteColor, #e3a94b);
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin: 6px 0;
+  background: rgba(0, 0, 0, 0.25);
+}
+.npcb-prog-dbg-pre {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: var(--monoFontFamily, monospace);
+  font-size: .8em;
+  max-height: 240px;
+  overflow: auto;
+  margin: 4px 0 0;
+  text-align: left;
+}

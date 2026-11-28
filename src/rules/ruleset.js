@@ -228,6 +228,12 @@ function normalizeNumMap(raw) {
   return out;
 }
 
+function positiveIntOrNull(val) {
+  if (val === null || val === undefined || val === '') return null;
+  const n = Number(val);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : null;
+}
+
 export function normalizeRules(raw) {
   const src = raw && typeof raw === 'object' ? raw : {};
   const out = structuredClone(EMPTY_RULES);
@@ -244,7 +250,6 @@ export function normalizeRules(raw) {
     ? Math.floor(maxLvl)
     : null;
 
-  // Earned progression resources (e.g., xp, points, currency)
   const seenRes = new Set();
   for (const r of Array.isArray(src.resources) ? src.resources : []) {
     if (!r || typeof r !== 'object') continue;
@@ -263,7 +268,6 @@ export function normalizeRules(raw) {
     });
   }
 
-  // Gates
   const seenGates = new Set();
   for (const g of Array.isArray(src.gates) ? src.gates : []) {
     if (!g || typeof g !== 'object') continue;
@@ -280,7 +284,6 @@ export function normalizeRules(raw) {
   out.advanceCondition = typeof src.advanceCondition === 'string' ? src.advanceCondition.trim() : '';
   out.advanceCost = normalizeCostMap(src.advanceCost);
 
-  // Automatic grants on advancement
   const ag = src.autoGrants && typeof src.autoGrants === 'object' ? src.autoGrants : {};
   out.autoGrants = {
     attrs: normalizeNumMap(ag.attrs),
@@ -289,7 +292,6 @@ export function normalizeRules(raw) {
     notes: typeof ag.notes === 'string' ? ag.notes.trim() : '',
   };
 
-  // Advancement categories (exclusively defined in ruleset)
   const seenCats = new Set();
   for (const c of Array.isArray(src.categories) ? src.categories : []) {
     if (!c || typeof c !== 'object') continue;
@@ -300,7 +302,6 @@ export function normalizeRules(raw) {
 
     const minD = Number(c.minDelta);
     const maxP = Number(c.maxPerAdvance);
-    const maxPicks = Number(c.maxPicks);
     const allowedKeys = Array.isArray(c.allowedKeys)
       ? c.allowedKeys.map(x => String(x ?? '').trim()).filter(Boolean)
       : [];
@@ -318,13 +319,12 @@ export function normalizeRules(raw) {
       allowNew: c.allowNew !== false,
       minDelta: Number.isFinite(minD) ? Math.floor(minD) : 0,
       maxPerAdvance: Number.isFinite(maxP) && maxP > 0 ? Math.floor(maxP) : 99,
-      maxPicks: Number.isFinite(maxPicks) && maxP > 0 ? Math.floor(maxPicks) : null,
+      maxPicks: positiveIntOrNull(c.maxPicks),
       useSheetSkillCosts: Boolean(c.useSheetSkillCosts),
       cost: normalizeCostMap(c.cost),
     });
   }
 
-  // Tracker keys allowed from AI <npcs> JSON
   const explicitKeys = Array.isArray(src.trackerKeys)
     ? src.trackerKeys.map(cleanKey).filter(Boolean)
     : [];
@@ -337,9 +337,6 @@ export function normalizeRules(raw) {
   return out;
 }
 
-/**
- * Validate a raw rules object before saving. Returns an array of human-readable warning/error strings.
- */
 export function validateRules(raw) {
   const errors = [];
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {

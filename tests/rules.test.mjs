@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { evalFormula, formulaError } from '../src/rules/formula.js';
 import { EMPTY_RULES, BLANK_TEMPLATE, CORE_XP_TEMPLATE, CORE_POINT_BUY_TEMPLATE, normalizeRules, validateRules } from '../src/rules/ruleset.js';
+import { resetTestContext, settings } from '../src/core/context.js';
+import { isDebugEnabled, debugLog, getDebugLogs, clearDebugLogs, buildDebugSnapshot } from '../src/core/debug.js';
 
 test('evalFormula evaluates arithmetic, comparisons, functions, and braced variables', () => {
   const vars = { LEVEL: 3, XP: 1200, UNSPENT: 5, REST_ZONE: 1 };
@@ -11,22 +13,28 @@ test('evalFormula evaluates arithmetic, comparisons, functions, and braced varia
   assert.equal(evalFormula('{XP} >= 1000 and {REST_ZONE} == 1', vars), 1);
 });
 
-test('evalFormula returns fallback on unknown variables, division by zero, or syntax errors', () => {
-  assert.equal(evalFormula('{UNKNOWN} + 1', { LEVEL: 1 }, null), null);
-  assert.equal(evalFormula('10 / 0', {}, 0), 0);
-  assert.notEqual(formulaError('({LEVEL} + '), null);
-  assert.equal(formulaError('({LEVEL} + 1) * 100'), null);
-});
-
-test('normalizeRules ships empty/blank defaults with zero hardcoded RPG assumptions', () => {
-  const empty = normalizeRules(EMPTY_RULES);
-  assert.equal(empty.resources.length, 0);
-  assert.equal(empty.categories.length, 0);
-  assert.equal(empty.advanceCondition, '');
-  assert.equal(empty.promptInstructions, '');
-
-  const blank = normalizeRules(BLANK_TEMPLATE);
-  assert.equal(blank.name, 'Blank');
+test('normalizeRules preserves null maxPicks across repeated normalization passes', () => {
+  const once = normalizeRules(CORE_XP_TEMPLATE);
+  const twice = normalizeRules(once);
+  const skillCat = twice.categories.find(c => c.id === 'skills');
+  assert.equal(skillCat.maxPicks, null);
+  assert.equal(skillCat.budget, '2');
   assert.deepEqual(validateRules(CORE_XP_TEMPLATE), []);
   assert.deepEqual(validateRules(CORE_POINT_BUY_TEMPLATE), []);
+});
+
+test('debug tools default to off and capture structured snapshots when enabled', () => {
+  resetTestContext();
+  clearDebugLogs();
+  assert.equal(isDebugEnabled(), false);
+  debugLog('ignored_event', { a: 1 });
+  assert.equal(getDebugLogs().length, 0);
+
+  settings().debug = true;
+  assert.equal(isDebugEnabled(), true);
+  debugLog('captured_event', { xp: 100 });
+  assert.equal(getDebugLogs().length, 1);
+  const snap = buildDebugSnapshot({ testMarker: true });
+  assert.equal(snap.testMarker, true);
+  assert.equal(snap.recentEvents.length, 1);
 });

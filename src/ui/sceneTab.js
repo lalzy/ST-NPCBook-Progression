@@ -46,10 +46,8 @@ export function renderProgressionTab(host, ctx, editingResKey = null) {
   const readiness = evaluateReadiness(st, r, computed);
   const waiting = describeWaitingAdvancement(st, r, computed);
 
-  // Sync NPC Book's popover draft in place so clicking NPC Book's Save preserves live progression state
   replaceDraft(ctx.data, st);
 
-  // Render each earned progression resource (typically Experience or Unspent Points) as a clickable pill -> integer field
   const resourcePillsHtml = r.resources.map(res => {
     const curVal = Math.floor(Number(st.resources[res.key]) || 0);
     const threshold = r.advanceCost[res.key]
@@ -87,7 +85,6 @@ export function renderProgressionTab(host, ctx, editingResKey = null) {
     ? Math.max(0, Math.min(100, Math.round(((Number(st.resources[primaryRes.key]) || 0) / primaryCost) * 100)))
     : null;
 
-  // What is waiting on advancement (strictly defined by the active ruleset)
   const waitingHeader = r.trackLevel
     ? `Waiting on Level ${waiting.nextLevel}`
     : 'Available on Advancement';
@@ -103,7 +100,6 @@ export function renderProgressionTab(host, ctx, editingResKey = null) {
     `
     : '';
 
-  // Contextual gates (e.g., Safe / Rest Zone) if defined in the ruleset
   const gateRows = r.gates.map(g => {
     const on = Boolean(st.gates[g.key]);
     return `
@@ -137,12 +133,10 @@ export function renderProgressionTab(host, ctx, editingResKey = null) {
     </div>
   `);
 
-  // Click [Experience: #/##] label -> open inline integer input
   host.find('[data-act="edit-res"]').on('click', function () {
     renderProgressionTab(host, ctx, this.dataset.res);
   });
 
-  // Inline integer input -> commit and save immediately on change/Enter/blur without needing Save
   const inp = host.find('input[data-res-input]');
   if (inp.length) {
     inp.trigger('focus');

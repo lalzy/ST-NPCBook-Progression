@@ -1,6 +1,7 @@
-// Extensions -> NPC Book - Progression settings panel (Enabled, Injection drawer, Ruleset Templates editor).
-import { MACRO_INSTR, TITLE } from '../core/constants.js';
+// Extensions -> NPC Book - Progression settings panel (Enabled, Debug toggle, Injection drawer, Ruleset Templates editor).
+import { MACRO_INSTR, TITLE, VERSION } from '../core/constants.js';
 import { settings, saveSettings } from '../core/context.js';
+import { buildDebugSnapshot, clearDebugLogs } from '../core/debug.js';
 import {
   listTemplates,
   getTemplateRaw,
@@ -33,13 +34,29 @@ export function mountSettingsPanel() {
     <div id="npcb_prog_settings" class="npcb-prog-settings">
       <div class="inline-drawer">
         <div class="inline-drawer-toggle inline-drawer-header">
-          <b><i class="fa-solid fa-arrow-up-right-dots"></i> ${esc(TITLE)}</b>
+          <b><i class="fa-solid fa-arrow-up-right-dots"></i> ${esc(TITLE)} <small class="npcb-prog-dim">v${esc(VERSION)}</small></b>
           <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
         </div>
         <div class="inline-drawer-content">
-          <label class="checkbox_label">
-            <input type="checkbox" id="npcb_prog_enabled"> Enabled
-          </label>
+          <div class="npcb-prog-row">
+            <label class="checkbox_label">
+              <input type="checkbox" id="npcb_prog_enabled"> Enabled
+            </label>
+            <label class="checkbox_label">
+              <input type="checkbox" id="npcb_prog_debug"> Debug tools
+            </label>
+          </div>
+
+          <div id="npcb_prog_debug_box" class="npcb-prog-debug-panel" style="display:none">
+            <div class="npcb-prog-row">
+              <b>Debug Snapshot (v${esc(VERSION)})</b>
+              <span style="flex:1"></span>
+              <button type="button" class="menu_button" id="npcb_prog_dbg_refresh">Refresh</button>
+              <button type="button" class="menu_button" id="npcb_prog_dbg_copy">Copy JSON</button>
+              <button type="button" class="menu_button" id="npcb_prog_dbg_clear">Clear log</button>
+            </div>
+            <pre id="npcb_prog_dbg_pre" class="npcb-prog-dbg-pre"></pre>
+          </div>
 
           <div class="inline-drawer npcb-prog-sec">
             <div class="inline-drawer-toggle inline-drawer-header">
@@ -117,12 +134,39 @@ export function mountSettingsPanel() {
   `);
 
   const s = settings();
+
+  function renderDebugBox() {
+    const on = Boolean(s.debug);
+    $('#npcb_prog_debug').prop('checked', on);
+    $('#npcb_prog_debug_box').toggle(on);
+    if (on) {
+      $('#npcb_prog_dbg_pre').text(JSON.stringify(buildDebugSnapshot(), null, 2));
+    }
+  }
+
   $('#npcb_prog_enabled').prop('checked', Boolean(s.enabled)).on('change', function () {
     s.enabled = this.checked;
     saveSettings();
     updateAutoInjection();
     refreshSceneBadges();
+    renderDebugBox();
     document.dispatchEvent(new CustomEvent('npcb-prog:rules-changed'));
+  });
+
+  $('#npcb_prog_debug').on('change', function () {
+    s.debug = this.checked;
+    saveSettings();
+    renderDebugBox();
+    document.dispatchEvent(new CustomEvent('npcb-prog:debug-changed', { detail: { debug: s.debug } }));
+  });
+
+  $('#npcb_prog_dbg_refresh').on('click', () => renderDebugBox());
+  $('#npcb_prog_dbg_clear').on('click', () => { clearDebugLogs(); renderDebugBox(); });
+  $('#npcb_prog_dbg_copy').on('click', async () => {
+    try {
+      await navigator.clipboard?.writeText(JSON.stringify(buildDebugSnapshot(), null, 2));
+      globalThis.toastr?.success?.('Debug snapshot copied to clipboard.', TITLE);
+    } catch { /* ignore */ }
   });
 
   function syncInjectMode() {
@@ -138,6 +182,7 @@ export function mountSettingsPanel() {
     saveSettings();
     syncInjectMode();
     updateAutoInjection();
+    renderDebugBox();
   });
 
   $('#npcb_prog_pos').val(String(s.instrPosition)).on('change', function () {
@@ -177,6 +222,7 @@ export function mountSettingsPanel() {
     $('#npcb_prog_tpl_ren, #npcb_prog_tpl_del, #npcb_prog_tpl_save').prop('disabled', builtin);
     $('#npcb_prog_rules_box').val(JSON.stringify(raw, null, 2)).prop('readonly', builtin);
     $('#npcb_prog_rules_errors').text('');
+    renderDebugBox();
   }
 
   $('#npcb_prog_tpl_select').on('change', function () {
@@ -238,7 +284,8 @@ export function mountSettingsPanel() {
       if (res.ok) {
         updateAutoInjection();
         refreshSceneBadges();
-    document.dispatchEvent(new CustomEvent('npcb-prog:rules-changed'));
+        renderDebugBox();
+        document.dispatchEvent(new CustomEvent('npcb-prog:rules-changed'));
         globalThis.toastr?.success?.('Ruleset saved.', TITLE);
       }
     } catch (e) {
@@ -271,7 +318,7 @@ export function mountSettingsPanel() {
       $('#npcb_prog_rules_errors').html(res.errors.map(e => `<div>• ${esc(e)}</div>`).join(''));
       updateAutoInjection();
       refreshSceneBadges();
-    document.dispatchEvent(new CustomEvent('npcb-prog:rules-changed'));
+      document.dispatchEvent(new CustomEvent('npcb-prog:rules-changed'));
       globalThis.toastr?.success?.(`Imported "${name}".`, TITLE);
     } catch (e) {
       globalThis.toastr?.error?.(`Import failed: ${e.message}`, TITLE);

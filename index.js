@@ -1,7 +1,8 @@
 // NPC Book - Progression: modular, ruleset-driven character leveling & advancement for SillyTavern.
 // Entry point wiring settings, {{progressionInstructions}} macro/injection, NPC Book hooks, and Sheet API v2.
-import { EXT_ID, TITLE } from './src/core/constants.js';
+import { EXT_ID, TITLE, VERSION } from './src/core/constants.js';
 import { ctx, settings } from './src/core/context.js';
+import { debugLog, buildDebugSnapshot, getDebugLogs, clearDebugLogs } from './src/core/debug.js';
 import { activeRules, applyActiveRules } from './src/core/settings.js';
 import { defaultProgressionState } from './src/engine/state.js';
 import { applyTrackerAwards } from './src/engine/tracker.js';
@@ -30,10 +31,12 @@ function buildNpcBookDefinition() {
     ],
     fromTracker(entry) {
       const { state, changed } = applyTrackerAwards(null, entry, activeRules());
+      debugLog('tracker:fromTracker', { entry, changed, state });
       return changed ? state : defaultProgressionState(activeRules());
     },
-    onTrackerEntry({ data, entry }) {
+    onTrackerEntry({ id, kind, data, entry }) {
       const { state, changed } = applyTrackerAwards(data, entry, activeRules());
+      debugLog('tracker:onTrackerEntry', { id, kind, entry, changed, state });
       return changed ? state : undefined;
     },
   };
@@ -53,6 +56,16 @@ jQuery(() => {
   registerProgressionMacro();
   updateAutoInjection();
   observeSceneBar();
+
+  window.NPCBookProgression = {
+    version: VERSION,
+    activeRules,
+    debug: {
+      snapshot: buildDebugSnapshot,
+      logs: getDebugLogs,
+      clear: clearDebugLogs,
+    },
+  };
 
   if (window.NPCBook?.registerExtension) {
     syncNpcBookRegistration();

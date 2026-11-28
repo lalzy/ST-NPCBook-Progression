@@ -4,9 +4,6 @@ import { normalizeRules } from '../rules/ruleset.js';
 
 const copy = (o) => JSON.parse(JSON.stringify(o ?? null));
 
-/**
- * Create a fresh progression state object for a character instance from `rules`.
- */
 export function defaultProgressionState(rawRules) {
   const r = normalizeRules(rawRules);
   const resources = {};
@@ -30,10 +27,6 @@ export function defaultProgressionState(rawRules) {
   };
 }
 
-/**
- * Normalize an existing progression state against `rules`, preserving stored progress
- * while backfilling newly added resources or gates.
- */
 export function normalizeProgressionState(rawState, rawRules) {
   const r = normalizeRules(rawRules);
   const base = defaultProgressionState(r);
@@ -69,11 +62,6 @@ export function normalizeProgressionState(rawState, rawRules) {
   return st;
 }
 
-/**
- * Build the flat numeric variable map used by ruleset formulas and Character Sheet `canAcquire`.
- * Includes {LEVEL}, {ADVANCEMENTS}, every resource key, {TOTAL_<key>}, every gate (1 or 0),
- * and optional sheet attributes ({A_<key>}) / computed stats.
- */
 export function buildFormulaVars(rawState, rawRules, sheetComputed = null) {
   const r = normalizeRules(rawRules);
   const st = normalizeProgressionState(rawState, r);
@@ -112,10 +100,6 @@ export function buildFormulaVars(rawState, rawRules, sheetComputed = null) {
   return vars;
 }
 
-/**
- * Evaluate whether a character is currently eligible to advance / spend progression resources.
- * Returns { ready: boolean, atMaxLevel: boolean, blockedByGate: string | null }.
- */
 export function evaluateReadiness(rawState, rawRules, sheetComputed = null) {
   const r = normalizeRules(rawRules);
   const st = normalizeProgressionState(rawState, r);

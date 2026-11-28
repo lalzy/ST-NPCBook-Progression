@@ -42,13 +42,11 @@ export function refreshSceneBadges() {
   if (!npcApi) return;
   const label = activeRules().buttonLabel || 'Advancement ready';
 
-  // 1. User card lives inside #npcb_roster .npcb-user-slot .npcb-user-card (no data-id attribute)
   const userCard = document.querySelector('#npcb_roster .npcb-user-slot .npcb-user-card');
   if (userCard) {
     syncCardBadge(userCard, isCharacterReady(npcApi, 'user'), label);
   }
 
-  // 2. NPC cards live inside #npcb_roster .npcb-roster-cards .npcb-card[data-id]
   const npcCards = document.querySelectorAll('#npcb_roster .npcb-roster-cards .npcb-card[data-id]');
   for (const card of npcCards) {
     const id = card.getAttribute('data-id');
