@@ -73,5 +73,6 @@ export function buildSheetContext(key) {
     sheetRules: getSheetRules(),
     skillLevelFor: api?.skillLevelFor || null,
     skillPointsFor: api?.skillPointsFor || null,
+    skillBaseFor: api?.skillBaseFor || null,
   };
 }

@@ -230,15 +230,16 @@ export function openAdvanceModal(charKey, onCommitted = null) {
           const existing = sheetSkills.find(s => lc(s.name) === lc(name));
           const libSk = libSkills.find(s => lc(s.name) === lc(name)) || null;
           const stEntry = draft.skills[name] || { name, isNew: !existing, delta: 0 };
-          const prev = previewSkillLevel(name, stEntry, sheet, computed, sheetRules, libSk, sCtx.skillLevelFor);
+          const prev = previewSkillLevel(name, stEntry, sheet, computed, sheetRules, libSk, sCtx.skillLevelFor, { step: cat.levelStep, max: cat.levelMax, baseFor: sCtx.skillBaseFor });
           const disableSub = stEntry.delta <= cat.minDelta;
           const atCap = stEntry.delta >= cat.maxPerAdvance
             || (!existing && !cat.allowNew)
             || (existing && !cat.allowExisting)
-            || (catBudget !== null && catBudget !== undefined && catUsed >= catBudget);
+            || (catBudget !== null && catBudget !== undefined && catUsed >= catBudget)
+            || (cat.levelMax !== null && prev.next >= cat.levelMax);
           const subNote = cat.useSheetSkillCosts && sheetRules.skillsUsePoints
             ? 'Sheet point table'
-            : (cCost || (stEntry.delta > 0 ? `+${stEntry.delta} rank${stEntry.delta === 1 ? '' : 's'}` : `Current: ${prev.current}`));
+            : (cCost || (stEntry.delta > 0 ? `+${stEntry.delta} point${stEntry.delta === 1 ? '' : 's'}${cat.levelStep > 1 ? ` (+${prev.next - prev.current})` : ''}` : `Current: ${prev.current}${cat.levelMax !== null ? ` / ${cat.levelMax}` : ''}`));
           return `
             <div class="npcb-prog-item">
               <div class="npcb-prog-item-info">

@@ -145,18 +145,31 @@ function diffModifier(sheetRules, diffName) {
   return Number(hit?.base) || 0;
 }
 
-export function previewSkillLevel(name, entry, sheet, computed, sheetRules, skillLibEntry = null, skillLevelFor = null) {
+/**
+ * A skill's level now and after the draft's points. opts: { step (levels a point buys, the category's levelStep),
+ * max (levelMax), baseFor (the sheet's skillBaseFor: the level a new skill starts at) }.
+ */
+export function previewSkillLevel(name, entry, sheet, computed, sheetRules, skillLibEntry = null, skillLevelFor = null, opts = {}) {
   const existing = (sheet?.skills || []).find(s => lc(s.name) === lc(name));
   const compSk = (computed?.skills || []).find(s => lc(s.name) === lc(name));
   const delta = Math.round(Number(entry?.delta) || 0);
+  const step = Number(opts.step) > 0 ? Number(opts.step) : 1;
+  const max = Number.isFinite(opts.max) ? opts.max : null;
+  const cap = (n) => (max !== null ? Math.min(n, max) : n);
 
   if (compSk && given(compSk.level)) {
     const cur = Number(compSk.level);
-    return { current: cur, next: cur + delta, isNew: !existing };
+    return { current: cur, next: cap(cur + delta * step), isNew: !existing };
   }
   if (existing && given(existing.level)) {
     const cur = Number(existing.level);
-    return { current: cur, next: cur + delta, isNew: false };
+    return { current: cur, next: cap(cur + delta * step), isNew: false };
+  }
+  // a new skill starts at the sheet's baseline (Core rules: its attribute x 5)
+  if (!sheetRules?.skillsUsePoints && typeof opts.baseFor === 'function') {
+    const a = entry?.attr || existing?.attr || skillLibEntry?.attr || sheetRules?.skillAttrs?.[0] || '';
+    const base = opts.baseFor(a, computed?.attrVal || computed?.attrs || sheet?.attrs || {});
+    if (Number.isFinite(base)) return { current: base, next: cap(base + delta * step), isNew: !existing };
   }
 
   const attrKey = entry?.attr || existing?.attr || skillLibEntry?.attr || sheetRules?.skillAttrs?.[0] || '';
@@ -288,6 +301,12 @@ export function evaluateDraft(rawState, draft, rawRules, sheetCtx = {}) {
     if (delta < skillCat.minDelta || delta > skillCat.maxPerAdvance) {
       errors.push(`Skill ${name} change (${delta}) exceeds allowed range.`);
     }
+    if (skillCat.levelMax !== null && delta > 0) {
+      const pv = previewSkillLevel(name, { ...entry, delta: 0 }, sheet, computed, sheetRules, null, sheetCtx.skillLevelFor, { baseFor: sheetCtx.skillBaseFor });
+      if (Number.isFinite(pv.current) && pv.current + (delta - 1) * skillCat.levelStep >= skillCat.levelMax) {
+        errors.push(`Skill ${name} would go past its maximum (${skillCat.levelMax}).`);
+      }
+    }
     skillPicks += Math.abs(delta);
 
     if (skillCat.useSheetSkillCosts && sheetRules.skillsUsePoints && skillPointsFor) {
@@ -370,6 +389,8 @@ export function evaluateDraft(rawState, draft, rawRules, sheetCtx = {}) {
   };
 }
 
+const skillCatOf = (r) => r.categories.find(c => c.kind === 'skills') || null;
+
 export function buildCommitPayload(rawState, draft, rawRules, sheetCtx = {}) {
   const r = normalizeRules(rawRules);
   const st = normalizeProgressionState(rawState, r);
@@ -425,6 +446,11 @@ export function buildCommitPayload(rawState, draft, rawRules, sheetCtx = {}) {
       } else {
         ch.levelDelta = delta;
       }
+    } else if (!sheetRules.skillsUsePoints && skillCatOf(r)) {
+      // a point raises the skill by the category's levelStep, never past levelMax
+      const cat = skillCatOf(r);
+      const pv = previewSkillLevel(name, entry, sheet, computed, sheetRules, null, sheetCtx.skillLevelFor, { step: cat.levelStep, max: cat.levelMax, baseFor: sheetCtx.skillBaseFor });
+      ch.levelDelta = Number.isFinite(pv.next - pv.current) ? pv.next - pv.current : delta * cat.levelStep;
     } else {
       ch.levelDelta = delta;
     }

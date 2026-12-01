@@ -8,36 +8,36 @@ test('Core XP resources contain only xp, while category allowances are strictly 
   let st = defaultProgressionState(CORE_XP_TEMPLATE);
   assert.deepEqual(Object.keys(st.resources), ['xp']);
 
-  // Level 1 -> 2: grants +1 Attribute and +2 Skill Ranks; Abilities locked until level 3
+  // Level 1 -> 2: only skill points
   st.resources.xp = 1000;
-  const waiting2 = describeWaitingAdvancement(st, CORE_XP_TEMPLATE);
-  assert.deepEqual(waiting2.lines, ['+1 Attribute', '+2 Skill Ranks']);
+  assert.deepEqual(describeWaitingAdvancement(st, CORE_XP_TEMPLATE).lines, ['+4 Skill Points']);
+  const cats2 = activeCategories(st, CORE_XP_TEMPLATE).map(c => c.id);
+  assert.deepEqual(cats2, ['skills']);
 
-  const catsLvl2 = activeCategories(st, CORE_XP_TEMPLATE).map(c => c.id);
-  assert.equal(catsLvl2.includes('attrs'), true);
-  assert.equal(catsLvl2.includes('abilities'), false);
-
-  // Level 2 -> 3: grants +2 Skill Ranks and +1 Ability / Trait (shared pool)
+  // Level 2 -> 3: skill points and a trait
   st.level = 2;
   st.resources.xp = 2000;
-  const waiting3 = describeWaitingAdvancement(st, CORE_XP_TEMPLATE);
-  assert.deepEqual(waiting3.lines, ['+2 Skill Ranks', '+1 Ability / Trait']);
-
-  // Picking BOTH an ability and a trait violates sharedPool = 1
-  const overShared = createDraft();
-  overShared.abilities = ['Fireball'];
-  overShared.traits = ['Alert'];
-  assert.equal(evaluateDraft(st, overShared, CORE_XP_TEMPLATE).valid, false);
+  assert.deepEqual(describeWaitingAdvancement(st, CORE_XP_TEMPLATE).lines, ['+4 Skill Points', '+1 Trait']);
+  const noAbility = createDraft();
+  noAbility.abilities = ['Fireball'];
+  assert.equal(evaluateDraft(st, noAbility, CORE_XP_TEMPLATE).valid, false, 'no ability at level 3');
+  const twoTraits = createDraft();
+  twoTraits.traits = ['Alert', 'Tough'];
+  assert.equal(evaluateDraft(st, twoTraits, CORE_XP_TEMPLATE).valid, false);
 
   const validDraft = createDraft();
   validDraft.skills['Stealth'] = { name: 'Stealth', isNew: false, delta: 2 };
-  validDraft.abilities = ['Fireball'];
-
+  validDraft.traits = ['Alert'];
   const commit = buildCommitPayload(st, validDraft, CORE_XP_TEMPLATE);
-  assert.equal(commit.ok, true);
+  assert.equal(commit.ok, true, (commit.errors || []).join('; '));
   assert.equal(commit.nextState.level, 3);
   assert.equal(commit.nextState.resources.xp, 0);
-  assert.deepEqual(commit.patch.abilities, { add: ['Fireball'] });
+  assert.deepEqual(commit.patch.traits, { add: ['Alert'] });
+
+  // Level 7 -> 8: +2 attributes
+  st.level = 7;
+  st.resources.xp = 7000;
+  assert.deepEqual(describeWaitingAdvancement(st, CORE_XP_TEMPLATE).lines, ['+2 Attributes', '+4 Skill Points']);
 });
 
 test('point-buy rejects overspending budget and builds atomic patch when valid', () => {
