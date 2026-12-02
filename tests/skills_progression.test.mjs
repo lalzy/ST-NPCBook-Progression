@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CORE_XP_TEMPLATE, CORE_POINT_BUY_TEMPLATE, normalizeRules } from '../src/rules/ruleset.js';
 import { defaultProgressionState } from '../src/engine/state.js';
-import { previewSkillLevel, createDraft, evaluateDraft, buildCommitPayload } from '../src/engine/advance.js';
+import { previewSkillLevel, createDraft, evaluateDraft, buildCommitPayload, describeWaitingAdvancement } from '../src/engine/advance.js';
 
 test('reproduces exact debug snapshot: User at 1500 XP with Broadsword (pts: 20, level: 16) advances cleanly', () => {
   const st = {
@@ -42,22 +42,23 @@ test('reproduces exact debug snapshot: User at 1500 XP with Broadsword (pts: 20,
   const evalRes = evaluateDraft(st, draft, active, sheetCtx);
   assert.equal(evalRes.valid, true, `Unexpected errors: ${evalRes.errors.join('; ')}`);
   assert.deepEqual(evalRes.errors, []);
-  assert.equal(evalRes.budgets.skills, 4);
+  assert.equal(evalRes.budgets.skills, 18);
   assert.equal(evalRes.categoryPicks.skills, 1);
 
   const commit = buildCommitPayload(st, draft, active, sheetCtx);
   assert.equal(commit.ok, true);
   assert.equal(commit.nextState.level, 2);
   assert.equal(commit.nextState.resources.xp, 500);
-  assert.deepEqual(commit.patch.skills, [{ name: 'Broadsword', levelDelta: 5 }], 'one point = +5 levels');
+  assert.deepEqual(commit.patch.skills, [{ name: 'Broadsword', levelDelta: 1 }], 'one point = +1 level');
 });
 
-test('Core Threshold XP, balanced around 10 levels: skills every level, 2 attributes at 8, traits at 3/6/9, abilities at 4/7/10', () => {
+test('Core Threshold XP, balanced around 10 levels: skills every level, 2 attributes at 8, traits at 3/6/9, an ability or attribute at 4/7/10', () => {
   const expect = (next) => ({
     attrs: next === 8 ? 2 : 0,
-    skills: 4,
+    skills: 18,
     traits: [3, 6, 9].includes(next) ? 1 : 0,
     abilities: [4, 7, 10].includes(next) ? 1 : 0,
+    milestoneAttrs: [4, 7, 10].includes(next) ? 1 : 0,
   });
   for (let lvl = 1; lvl <= 9; lvl++) {
     const st = defaultProgressionState(CORE_XP_TEMPLATE);
@@ -70,7 +71,7 @@ test('Core Threshold XP, balanced around 10 levels: skills every level, 2 attrib
   assert.equal(normalizeRules(CORE_XP_TEMPLATE).maxLevel, 10);
 });
 
-test('skill points: +5 a point, a new skill starts at its baseline, at most 99; 3 skills can be maxed by level 10', () => {
+test('skill points: +1 a point, a new skill costs 1 point and starts at its baseline, at most 99', () => {
   const st = defaultProgressionState(CORE_XP_TEMPLATE);
   st.resources.xp = 1000;
   const sheetCtx = {
@@ -79,16 +80,53 @@ test('skill points: +5 a point, a new skill starts at its baseline, at most 99; 
     sheetRules: { skillAttrs: ['Body', 'Mind'], skillsUsePoints: false, skillDifficulties: [], skillCosts: [] },
     skillBaseFor: (attr, attrs) => Number(attrs[attr]) * 5,
   };
+  const opts = { step: 1, max: 99, baseFor: sheetCtx.skillBaseFor, newCost: 1 };
+  const prev = (name, delta, isNew) => previewSkillLevel(name, { name, isNew, attr: 'Body', delta }, sheetCtx.sheet, sheetCtx.computed, sheetCtx.sheetRules, null, null, opts);
+  assert.deepEqual(prev('Brawling', 1, true), { current: 25, next: 25, isNew: true }, '1 point learns it at its baseline');
+  assert.deepEqual(prev('Brawling', 6, true), { current: 25, next: 30, isNew: true }, 'each point after that +1');
   const d = createDraft();
-  d.skills.Brawling = { name: 'Brawling', isNew: true, attr: 'Body', delta: 2 };
-  d.skills.Sword = { name: 'Sword', isNew: false, delta: 1 };
+  d.skills.Brawling = { name: 'Brawling', isNew: true, attr: 'Body', delta: 6 };
+  d.skills.Sword = { name: 'Sword', isNew: false, delta: 3 };
   const c = buildCommitPayload(st, d, CORE_XP_TEMPLATE, sheetCtx);
   assert.equal(c.ok, true, (c.errors || []).join('; '));
-  assert.deepEqual(c.patch.skills, [{ name: 'Brawling', attr: 'Body', levelDelta: 10 }, { name: 'Sword', levelDelta: 3 }]);
-  assert.deepEqual(previewSkillLevel('Brawling', d.skills.Brawling, sheetCtx.sheet, sheetCtx.computed, sheetCtx.sheetRules, null, null, { step: 5, max: 99, baseFor: sheetCtx.skillBaseFor }), { current: 25, next: 35, isNew: true });
+  assert.deepEqual(c.patch.skills, [{ name: 'Brawling', attr: 'Body', levelDelta: 5 }, { name: 'Sword', levelDelta: 3 }]);
+  assert.equal(c.summary.spent.xp ?? 0, 0);
+  assert.equal(c.summary.categoryPicks.skills, 9);
   const over = createDraft();
-  over.skills.Sword = { name: 'Sword', isNew: false, delta: 2 };
-  assert.equal(evaluateDraft(st, over, CORE_XP_TEMPLATE, sheetCtx).valid, false, 'the second point would be wasted past 99');
-  // 9 level-ups x 4 points x 5 = 180 levels: three skills from 45 to 99 need 3 x 11 points = 33 of the 36
-  assert.ok(9 * 4 >= 3 * Math.ceil((99 - 45) / 5));
+  over.skills.Sword = { name: 'Sword', isNew: false, delta: 4 };
+  assert.equal(evaluateDraft(st, over, CORE_XP_TEMPLATE, sheetCtx).valid, false, 'the fourth point would go past 99');
+  const tooMany = createDraft();
+  tooMany.skills.Brawling = { name: 'Brawling', isNew: true, attr: 'Body', delta: 19 };
+  assert.equal(evaluateDraft(st, tooMany, CORE_XP_TEMPLATE, sheetCtx).valid, false, '18 points a level');
+  // 9 level-ups x 18 = 162 points: two skills from 25 to 99 take 2 x 74 = 148, 14 left over
+  assert.equal(9 * 18 - 2 * (99 - 25), 14);
+});
+
+test('levels 4, 7 and 10: one milestone, an ability or +1 attribute (shared pool)', () => {
+  for (const lvl of [3, 6, 9]) {
+    const st = defaultProgressionState(CORE_XP_TEMPLATE);
+    st.level = lvl;
+    st.resources.xp = lvl * 1000;
+    assert.deepEqual(describeWaitingAdvancement(st, CORE_XP_TEMPLATE).lines, ['+1 Attribute or Ability', '+18 Skill Points']);
+    const attr = createDraft();
+    attr.attrs.Body = 1;
+    assert.equal(evaluateDraft(st, attr, CORE_XP_TEMPLATE).valid, true, `+1 attribute at ${lvl + 1}`);
+    const spell = createDraft();
+    spell.abilities = ['Fireball'];
+    assert.equal(evaluateDraft(st, spell, CORE_XP_TEMPLATE).valid, true, `+1 ability at ${lvl + 1}`);
+    const both = createDraft();
+    both.attrs.Body = 1;
+    both.abilities = ['Fireball'];
+    assert.equal(evaluateDraft(st, both, CORE_XP_TEMPLATE).valid, false, 'one or the other');
+    const two = createDraft();
+    two.attrs.Body = 1;
+    two.attrs.Mind = 1;
+    assert.equal(evaluateDraft(st, two, CORE_XP_TEMPLATE).valid, false, 'one attribute');
+  }
+  const st = defaultProgressionState(CORE_XP_TEMPLATE);
+  st.level = 7;
+  st.resources.xp = 7000;
+  const two = createDraft();
+  two.attrs.Body = 2;
+  assert.equal(evaluateDraft(st, two, CORE_XP_TEMPLATE).valid, true, 'level 8 still gives +2 attributes');
 });

@@ -54,9 +54,10 @@ Skills only:
 | `allowExisting` | `true` | Skills the character has can be raised. |
 | `levelStep` | `1` | How many skill levels one point raises (e.g. `5` on a 1-99 scale). |
 | `levelMax` | `null` | The highest level a skill can reach. A point that would be wasted past it is refused. |
+| `newSkillCost` | `0` | Points a new skill takes to be learned at its starting level (Core: `1`). Points past that raise it by `levelStep`. |
 | `useSheetSkillCosts` | `false` | With a sheet whose rules use skill points: price skills with the sheet's own point table. |
 
-A new skill starts at the level the Character Sheet's rules give a newly learned skill (`skillBase` there). Its first point is added to that.
+A new skill starts at the level the Character Sheet's rules give a newly learned skill (`skillBase` there). Its first `newSkillCost` points learn it at that level; every point after that is added to it (Core: 1 point = the skill at 20, 6 points = 25).
 
 Traits and abilities are picked from the sheet's libraries. An entry is offered only when the sheet's `canAcquire` allows it: its `requires` are met, and a trait is not marked non-earnable.
 

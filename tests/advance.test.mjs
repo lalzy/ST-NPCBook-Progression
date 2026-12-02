@@ -10,14 +10,14 @@ test('Core XP resources contain only xp, while category allowances are strictly 
 
   // Level 1 -> 2: only skill points
   st.resources.xp = 1000;
-  assert.deepEqual(describeWaitingAdvancement(st, CORE_XP_TEMPLATE).lines, ['+4 Skill Points']);
+  assert.deepEqual(describeWaitingAdvancement(st, CORE_XP_TEMPLATE).lines, ['+18 Skill Points']);
   const cats2 = activeCategories(st, CORE_XP_TEMPLATE).map(c => c.id);
   assert.deepEqual(cats2, ['skills']);
 
   // Level 2 -> 3: skill points and a trait
   st.level = 2;
   st.resources.xp = 2000;
-  assert.deepEqual(describeWaitingAdvancement(st, CORE_XP_TEMPLATE).lines, ['+4 Skill Points', '+1 Trait']);
+  assert.deepEqual(describeWaitingAdvancement(st, CORE_XP_TEMPLATE).lines, ['+18 Skill Points', '+1 Trait']);
   const noAbility = createDraft();
   noAbility.abilities = ['Fireball'];
   assert.equal(evaluateDraft(st, noAbility, CORE_XP_TEMPLATE).valid, false, 'no ability at level 3');
@@ -37,7 +37,7 @@ test('Core XP resources contain only xp, while category allowances are strictly 
   // Level 7 -> 8: +2 attributes
   st.level = 7;
   st.resources.xp = 7000;
-  assert.deepEqual(describeWaitingAdvancement(st, CORE_XP_TEMPLATE).lines, ['+2 Attributes', '+4 Skill Points']);
+  assert.deepEqual(describeWaitingAdvancement(st, CORE_XP_TEMPLATE).lines, ['+2 Attributes', '+18 Skill Points']);
 });
 
 test('point-buy rejects overspending budget and builds atomic patch when valid', () => {

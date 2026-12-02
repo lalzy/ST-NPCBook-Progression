@@ -117,6 +117,7 @@ export function mountSettingsPanel() {
     refreshSceneBadges();
     renderDebugBox();
     document.dispatchEvent(new CustomEvent('npcb-prog:rules-changed'));
+    document.dispatchEvent(new CustomEvent('npcb-prog:enabled-changed', { detail: { enabled: s.enabled } }));
   });
 
   $('#npcb_prog_debug').on('change', function () {

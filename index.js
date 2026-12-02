@@ -60,6 +60,9 @@ jQuery(() => {
   window.NPCBookProgression = {
     version: VERSION,
     activeRules,
+    // is progression switched on (its settings)? Other extensions read it (the character sheet's view-only mode);
+    // 'npcb-prog:enabled-changed' on document says when it changes
+    isEnabled: () => Boolean(settings().enabled),
     debug: {
       snapshot: buildDebugSnapshot,
       logs: getDebugLogs,

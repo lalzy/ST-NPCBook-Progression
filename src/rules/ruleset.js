@@ -37,8 +37,9 @@ export const CORE_XP_TEMPLATE = {
   modalTitle: 'Level Up',
   trackLevel: true,
   startLevel: 1,
-  // balanced around 10 levels (see README → Balance): every level 4 skill points (1 point = +5 skill levels, a new
-  // skill costs 1 and starts at its baseline), +2 attributes at 8, a trait at 3, 6 and 9, an ability at 4, 7 and 10
+  // balanced around 10 levels: every level 18 skill points (1 point = +1 skill level, a new skill costs 1 and starts at
+  // its baseline 20), +2 attributes at 8, a trait at 3, 6 and 9, and at 4, 7 and 10 one milestone: an ability or an
+  // attribute (a shared pool, so characters without spells still get something)
   maxLevel: 10,
   resources: [
     { key: 'xp', label: 'Experience', trackTotal: true, initial: 0, step: 50, perAdvance: '0' },
@@ -65,18 +66,31 @@ export const CORE_XP_TEMPLATE = {
       cost: {},
     },
     {
+      id: 'milestoneAttrs',
+      kind: 'attributes',
+      label: 'Milestone: Attribute',
+      unitLabel: 'Attribute',
+      availableWhen: '{NEXT_LEVEL} == 4 or {NEXT_LEVEL} == 7 or {NEXT_LEVEL} == 10',
+      budget: '1',
+      sharedPool: 'milestone',
+      minDelta: 0,
+      maxPerAdvance: 1,
+      cost: {},
+    },
+    {
       id: 'skills',
       kind: 'skills',
       label: 'Skills',
       unitLabel: 'Skill Point',
       availableWhen: '',
-      budget: '4',
+      budget: '18',
       allowExisting: true,
       allowNew: true,
       minDelta: 0,
-      maxPerAdvance: 4,
-      levelStep: 5,
+      maxPerAdvance: 18,
+      levelStep: 1,
       levelMax: 99,
+      newSkillCost: 1,
       useSheetSkillCosts: false,
       cost: {},
     },
@@ -93,10 +107,11 @@ export const CORE_XP_TEMPLATE = {
     {
       id: 'abilities',
       kind: 'abilities',
-      label: 'Abilities & Spells',
+      label: 'Milestone: Ability',
       unitLabel: 'Ability',
       availableWhen: '{NEXT_LEVEL} == 4 or {NEXT_LEVEL} == 7 or {NEXT_LEVEL} == 10',
-      budget: 'if({NEXT_LEVEL} == 4 or {NEXT_LEVEL} == 7 or {NEXT_LEVEL} == 10, 1, 0)',
+      budget: '1',
+      sharedPool: 'milestone',
       maxPicks: 1,
       cost: {},
     },
@@ -165,6 +180,10 @@ export const CORE_POINT_BUY_TEMPLATE = {
       allowNew: true,
       minDelta: 0,
       maxPerAdvance: 10,
+      // 1 point = +1 skill level; a new skill takes 1 point and starts at its baseline (Core: 20)
+      levelStep: 1,
+      levelMax: 99,
+      newSkillCost: 1,
       useSheetSkillCosts: true,
       cost: { points: 1 },
     },
@@ -323,8 +342,10 @@ export function normalizeRules(raw) {
       maxPerAdvance: Number.isFinite(maxP) && maxP > 0 ? Math.floor(maxP) : 99,
       maxPicks: positiveIntOrNull(c.maxPicks),
       useSheetSkillCosts: Boolean(c.useSheetSkillCosts),
-      // skills: how many skill levels one point raises (Core d100: 5), and the highest level a skill can reach
+      // skills: how many skill levels one point raises (Core d100: 1), and the highest level a skill can reach
       levelStep: Number(c.levelStep) > 0 ? Math.floor(Number(c.levelStep)) : 1,
+      // skills: points a new skill takes to be learned at its baseline (Core d100: 1); points past that raise it
+      newSkillCost: Number(c.newSkillCost) > 0 ? Math.floor(Number(c.newSkillCost)) : 0,
       levelMax: Number.isFinite(Number(c.levelMax)) && c.levelMax !== null && c.levelMax !== '' ? Math.floor(Number(c.levelMax)) : null,
       cost: normalizeCostMap(c.cost),
     });

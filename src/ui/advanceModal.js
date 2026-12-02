@@ -142,7 +142,7 @@ export function openAdvanceModal(charKey, onCommitted = null) {
         const allowed = evalRes.sharedBudgets[cat.sharedPool] ?? 0;
         const used = evalRes.sharedPicksUsed[cat.sharedPool] ?? 0;
         const rem = allowed - used;
-        const lbl = cat.unitLabel || cat.label;
+        const lbl = cats.filter(c => c.sharedPool === cat.sharedPool).map(c => c.unitLabel || c.label).join(' or ');
         budgetParts.push(`${esc(lbl)}: <b class="${rem < 0 ? 'npcb-prog-err' : ''}">${rem} / ${allowed}</b>`);
       } else if (evalRes.budgets[cat.id] !== null && evalRes.budgets[cat.id] !== undefined) {
         const allowed = evalRes.budgets[cat.id];
@@ -230,7 +230,7 @@ export function openAdvanceModal(charKey, onCommitted = null) {
           const existing = sheetSkills.find(s => lc(s.name) === lc(name));
           const libSk = libSkills.find(s => lc(s.name) === lc(name)) || null;
           const stEntry = draft.skills[name] || { name, isNew: !existing, delta: 0 };
-          const prev = previewSkillLevel(name, stEntry, sheet, computed, sheetRules, libSk, sCtx.skillLevelFor, { step: cat.levelStep, max: cat.levelMax, baseFor: sCtx.skillBaseFor });
+          const prev = previewSkillLevel(name, stEntry, sheet, computed, sheetRules, libSk, sCtx.skillLevelFor, { step: cat.levelStep, max: cat.levelMax, baseFor: sCtx.skillBaseFor, newCost: cat.newSkillCost });
           const disableSub = stEntry.delta <= cat.minDelta;
           const atCap = stEntry.delta >= cat.maxPerAdvance
             || (!existing && !cat.allowNew)
@@ -269,6 +269,7 @@ export function openAdvanceModal(charKey, onCommitted = null) {
             <button type="button" class="menu_button" data-act="add-skill" ${catBudget !== null && catBudget !== undefined && catUsed >= catBudget ? 'disabled' : ''}>Add</button>
             <button type="button" class="menu_button" data-act="create-new" data-kind="skills">+ Create New</button>
           </div>
+          <small class="npcb-prog-dim">${learnable.length} of ${libSkills.filter(sk => !allNames.has(sk.name)).length} new skills available with your traits, skills and attributes</small>
         ` : '';
 
         return `<section class="npcb-prog-panel"><h4>${esc(cat.label)} ${budgetTag}</h4>${existingRows}${learnBar}</section>`;
@@ -282,11 +283,13 @@ export function openAdvanceModal(charKey, onCommitted = null) {
         const atCap = (typeof cat.maxPicks === 'number' && cat.maxPicks > 0 && selected.length >= cat.maxPicks)
           || (catBudget !== null && catBudget !== undefined && catUsed >= catBudget);
 
-        const eligible = lib.filter(entry => {
-          if (selected.some(n => lc(n) === lc(entry.name))) return false;
-          if (query && !lc(entry.name).includes(query) && !lc(entry.effect).includes(query)) return false;
-          return canAcquireFromSheet(charKey, kind, entry, evalRes.vars).allowed;
-        });
+        // every entry the character can take (whatever the search), then the search: all of them are listed (the list scrolls)
+        const notPicked = lib.filter(entry => !selected.some(n => lc(n) === lc(entry.name)));
+        const takeable = notPicked.filter(entry => canAcquireFromSheet(charKey, kind, entry, evalRes.vars).allowed);
+        const eligible = takeable
+          .filter(entry => !query || lc(entry.name).includes(query) || lc(entry.effect).includes(query))
+          .sort((a, b) => String(a.name).localeCompare(String(b.name)));
+        const availLine = `<small class="npcb-prog-dim">${takeable.length} of ${notPicked.length} available with your traits, skills and attributes</small>`;
 
         const selectedChips = selected.map(name => `
           <span class="npcb-prog-chip">
@@ -295,8 +298,13 @@ export function openAdvanceModal(charKey, onCommitted = null) {
           </span>
         `).join('');
 
-        const listRows = eligible.slice(0, 12).map(entry => `
-          <div class="npcb-prog-pick-row">
+        // the sheet's outline colors: a trait green (positive) or red (negative), an ability its own color (a spell's school)
+        const outlineOf = (entry) => {
+          const c = kind === 'traits' ? (entry.kind === 'negative' ? '#e53935' : '#4caf50') : String(entry.color || '').trim();
+          return /^#[0-9a-f]{6}$/i.test(c) ? ` style="border:1px solid ${c};box-shadow:0 0 4px ${c};border-radius:6px;padding:3px 6px"` : '';
+        };
+        const listRows = eligible.map(entry => `
+          <div class="npcb-prog-pick-row"${outlineOf(entry)}>
             <div>
               <b>${esc(entry.name)}</b>
               ${entry.effect ? `<small class="npcb-prog-dim"> — ${esc(entry.effect)}</small>` : ''}
@@ -313,6 +321,7 @@ export function openAdvanceModal(charKey, onCommitted = null) {
               <input type="text" class="text_pole" data-role="search-lib" data-kind="${kind}" placeholder="Search ${kind} library..." value="${esc(searchFilter[kind])}">
               <button type="button" class="menu_button" data-act="create-new" data-kind="${kind}">+ Create New</button>
             </div>
+            ${availLine}
             <div class="npcb-prog-pick-list">${listRows || `<div class="npcb-prog-dim">No eligible ${kind} matching filter.</div>`}</div>
           </section>
         `;

@@ -104,12 +104,12 @@ export function describeWaitingAdvancement(rawState, rawRules, sheetComputed = n
       if (seenPools.has(cat.sharedPool)) continue;
       seenPools.add(cat.sharedPool);
     }
-    const unit = cat.unitLabel || cat.label;
     const b = budgets[cat.id];
     if (b !== null) {
       if (b > 0) {
-        const plural = b === 1 || unit.endsWith('s') ? unit : `${unit}s`;
-        lines.push(`+${b} ${plural}`);
+        // a shared pool: one budget for all its categories ("+1 Attribute or Ability")
+        const units = cat.sharedPool ? cats.filter(c => c.sharedPool === cat.sharedPool).map(c => c.unitLabel || c.label) : [cat.unitLabel || cat.label];
+        lines.push(`+${b} ${units.map(u => (b === 1 || u.endsWith('s') ? u : `${u}s`)).join(' or ')}`);
       }
     } else if (Object.keys(cat.cost || {}).length > 0) {
       const costParts = Object.entries(cat.cost).map(([rk, expr]) => {
@@ -147,7 +147,8 @@ function diffModifier(sheetRules, diffName) {
 
 /**
  * A skill's level now and after the draft's points. opts: { step (levels a point buys, the category's levelStep),
- * max (levelMax), baseFor (the sheet's skillBaseFor: the level a new skill starts at) }.
+ * max (levelMax), baseFor (the sheet's skillBaseFor: the level a new skill starts at), newCost (the category's
+ * newSkillCost: points a new skill takes to be learned at its baseline, before points raise it) }.
  */
 export function previewSkillLevel(name, entry, sheet, computed, sheetRules, skillLibEntry = null, skillLevelFor = null, opts = {}) {
   const existing = (sheet?.skills || []).find(s => lc(s.name) === lc(name));
@@ -155,6 +156,7 @@ export function previewSkillLevel(name, entry, sheet, computed, sheetRules, skil
   const delta = Math.round(Number(entry?.delta) || 0);
   const step = Number(opts.step) > 0 ? Number(opts.step) : 1;
   const max = Number.isFinite(opts.max) ? opts.max : null;
+  const newCost = Number(opts.newCost) > 0 ? Number(opts.newCost) : 0;
   const cap = (n) => (max !== null ? Math.min(n, max) : n);
 
   if (compSk && given(compSk.level)) {
@@ -169,7 +171,7 @@ export function previewSkillLevel(name, entry, sheet, computed, sheetRules, skil
   if (!sheetRules?.skillsUsePoints && typeof opts.baseFor === 'function') {
     const a = entry?.attr || existing?.attr || skillLibEntry?.attr || sheetRules?.skillAttrs?.[0] || '';
     const base = opts.baseFor(a, computed?.attrVal || computed?.attrs || sheet?.attrs || {});
-    if (Number.isFinite(base)) return { current: base, next: cap(base + delta * step), isNew: !existing };
+    if (Number.isFinite(base)) return { current: base, next: cap(base + Math.max(0, delta - (existing ? 0 : newCost)) * step), isNew: !existing };
   }
 
   const attrKey = entry?.attr || existing?.attr || skillLibEntry?.attr || sheetRules?.skillAttrs?.[0] || '';
@@ -302,8 +304,9 @@ export function evaluateDraft(rawState, draft, rawRules, sheetCtx = {}) {
       errors.push(`Skill ${name} change (${delta}) exceeds allowed range.`);
     }
     if (skillCat.levelMax !== null && delta > 0) {
-      const pv = previewSkillLevel(name, { ...entry, delta: 0 }, sheet, computed, sheetRules, null, sheetCtx.skillLevelFor, { baseFor: sheetCtx.skillBaseFor });
-      if (Number.isFinite(pv.current) && pv.current + (delta - 1) * skillCat.levelStep >= skillCat.levelMax) {
+      const pv = previewSkillLevel(name, entry, sheet, computed, sheetRules, null, sheetCtx.skillLevelFor, { step: skillCat.levelStep, baseFor: sheetCtx.skillBaseFor, newCost: skillCat.newSkillCost });
+      const last = previewSkillLevel(name, { ...entry, delta: delta - 1 }, sheet, computed, sheetRules, null, sheetCtx.skillLevelFor, { step: skillCat.levelStep, baseFor: sheetCtx.skillBaseFor, newCost: skillCat.newSkillCost });
+      if (Number.isFinite(pv.next) && pv.next > skillCat.levelMax && last.next >= skillCat.levelMax) {
         errors.push(`Skill ${name} would go past its maximum (${skillCat.levelMax}).`);
       }
     }
@@ -449,7 +452,7 @@ export function buildCommitPayload(rawState, draft, rawRules, sheetCtx = {}) {
     } else if (!sheetRules.skillsUsePoints && skillCatOf(r)) {
       // a point raises the skill by the category's levelStep, never past levelMax
       const cat = skillCatOf(r);
-      const pv = previewSkillLevel(name, entry, sheet, computed, sheetRules, null, sheetCtx.skillLevelFor, { step: cat.levelStep, max: cat.levelMax, baseFor: sheetCtx.skillBaseFor });
+      const pv = previewSkillLevel(name, entry, sheet, computed, sheetRules, null, sheetCtx.skillLevelFor, { step: cat.levelStep, max: cat.levelMax, baseFor: sheetCtx.skillBaseFor, newCost: cat.newSkillCost });
       ch.levelDelta = Number.isFinite(pv.next - pv.current) ? pv.next - pv.current : delta * cat.levelStep;
     } else {
       ch.levelDelta = delta;
