@@ -14,6 +14,11 @@ In SillyTavern, open **Extensions** (the stacked-cubes icon) → **Install exten
 https://github.com/lalzy/ST-NPCBook-Progression
 ```
 
+# Settings
+Most of the plugins settings can be found under: TopBar->Extension->NPC Book - Progression
+
+However Rules are found under TTRPG Rules>Progression
+
 ## How to use
 Uses abilities/traits/skills/attributes defined in character sheet and allow you to level up and gain more of them through a level-up screen.
 

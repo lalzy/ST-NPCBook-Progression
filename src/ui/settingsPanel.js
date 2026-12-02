@@ -1,18 +1,11 @@
-// Extensions -> NPC Book - Progression settings panel (Enabled, Debug toggle, Injection drawer, Ruleset Templates editor).
+// Extensions -> NPC Book - Progression settings panel (Enabled, Debug toggle, Injection drawer). The ruleset templates are in
+// Progression's tab of the TTRPG Rules drawer (the shared block, ./rulesTemplates.js).
 import { MACRO_INSTR, TITLE, VERSION } from '../core/constants.js';
 import { settings, saveSettings } from '../core/context.js';
 import { buildDebugSnapshot, clearDebugLogs } from '../core/debug.js';
-import {
-  listTemplates,
-  getTemplateRaw,
-  isBuiltinTemplate,
-  activeTemplateId,
-  selectTemplate,
-  createCustomTemplate,
-  saveCustomTemplate,
-  renameCustomTemplate,
-  deleteCustomTemplate,
-} from '../core/settings.js';
+import { BUILT_INS, templateStore, applyActiveRules } from '../core/settings.js';
+import { BLANK_TEMPLATE, validateRules } from '../rules/ruleset.js';
+import { mountRulesTemplates } from './rulesTemplates.js';
 import { buildProgressionInstructions } from '../prompt/instructions.js';
 import { updateAutoInjection } from '../prompt/injection.js';
 import { installProgressionPmEntry, renderPmStatus } from '../prompt/promptManager.js';
@@ -100,34 +93,7 @@ export function mountSettingsPanel() {
             </div>
           </div>
 
-          <div class="inline-drawer npcb-prog-sec">
-            <div class="inline-drawer-toggle inline-drawer-header">
-              <span><i class="fa-solid fa-sliders fa-fw"></i> Ruleset templates</span>
-              <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
-            </div>
-            <div class="inline-drawer-content">
-              <div class="npcb-prog-row">
-                <select id="npcb_prog_tpl_select" class="text_pole" style="flex:1"></select>
-                <button type="button" class="menu_button" id="npcb_prog_tpl_new" title="New blank template"><i class="fa-solid fa-file"></i></button>
-                <button type="button" class="menu_button" id="npcb_prog_tpl_dup" title="Duplicate template"><i class="fa-solid fa-copy"></i></button>
-                <button type="button" class="menu_button" id="npcb_prog_tpl_ren" title="Rename template"><i class="fa-solid fa-pen"></i></button>
-                <button type="button" class="menu_button" id="npcb_prog_tpl_del" title="Delete template"><i class="fa-solid fa-trash"></i></button>
-              </div>
-              <div id="npcb_prog_tpl_readonly" class="npcb-prog-warn npcb-prog-small" style="display:none">
-                Built-in template (read-only). Click <b>Duplicate</b> to create an editable copy.
-              </div>
-              <textarea id="npcb_prog_rules_box" class="text_pole" rows="14" spellcheck="false"></textarea>
-              <div id="npcb_prog_rules_errors" class="npcb-prog-err npcb-prog-small"></div>
-              <div class="npcb-prog-row">
-                <button type="button" class="menu_button" id="npcb_prog_tpl_import"><i class="fa-solid fa-file-import"></i> Import</button>
-                <button type="button" class="menu_button" id="npcb_prog_tpl_export"><i class="fa-solid fa-file-export"></i> Export</button>
-                <span style="flex:1"></span>
-                <button type="button" class="menu_button" id="npcb_prog_tpl_revert">Revert</button>
-                <button type="button" class="menu_button" id="npcb_prog_tpl_save">Save</button>
-              </div>
-              <input type="file" id="npcb_prog_tpl_file" accept=".json" style="display:none">
-            </div>
-          </div>
+          <small>Ruleset templates: Extensions → <b>TTRPG Rules</b> → Progression.</small>
         </div>
       </div>
     </div>
@@ -210,121 +176,28 @@ export function mountSettingsPanel() {
     globalThis.toastr?.info?.(`<pre style="white-space:pre-wrap;max-height:50vh;overflow:auto">${esc(text)}</pre>`, `${TITLE} — Prompt Preview`, { timeOut: 15000 });
   });
 
-  function renderTemplateEditor() {
-    const curId = activeTemplateId();
-    const list = listTemplates();
-    const sel = $('#npcb_prog_tpl_select');
-    sel.html(list.map(t => `<option value="${esc(t.id)}" ${t.id === curId ? 'selected' : ''}>${esc(t.name)}${t.builtin ? ' (built-in)' : ''}</option>`).join(''));
-
-    const builtin = isBuiltinTemplate(curId);
-    const raw = getTemplateRaw(curId);
-    $('#npcb_prog_tpl_readonly').toggle(builtin);
-    $('#npcb_prog_tpl_ren, #npcb_prog_tpl_del, #npcb_prog_tpl_save').prop('disabled', builtin);
-    $('#npcb_prog_rules_box').val(JSON.stringify(raw, null, 2)).prop('readonly', builtin);
-    $('#npcb_prog_rules_errors').text('');
-    renderDebugBox();
-  }
-
-  $('#npcb_prog_tpl_select').on('change', function () {
-    selectTemplate(this.value);
-    renderTemplateEditor();
-    updateAutoInjection();
-    refreshSceneBadges();
-    document.dispatchEvent(new CustomEvent('npcb-prog:rules-changed'));
-  });
-
-  $('#npcb_prog_tpl_new').on('click', () => {
-    const name = globalThis.prompt?.('New ruleset template name:', 'My Progression Rules');
-    if (!name) return;
-    createCustomTemplate(name, getTemplateRaw('blank'));
-    renderTemplateEditor();
-    updateAutoInjection();
-    refreshSceneBadges();
-    document.dispatchEvent(new CustomEvent('npcb-prog:rules-changed'));
-  });
-
-  $('#npcb_prog_tpl_dup').on('click', () => {
-    const cur = getTemplateRaw(activeTemplateId());
-    const name = globalThis.prompt?.('Duplicate template as:', `${cur.name} (Copy)`);
-    if (!name) return;
-    createCustomTemplate(name, cur);
-    renderTemplateEditor();
-    updateAutoInjection();
-    refreshSceneBadges();
-    document.dispatchEvent(new CustomEvent('npcb-prog:rules-changed'));
-  });
-
-  $('#npcb_prog_tpl_ren').on('click', () => {
-    const curId = activeTemplateId();
-    const cur = getTemplateRaw(curId);
-    const name = globalThis.prompt?.('Rename template:', cur.name);
-    if (!name) return;
-    renameCustomTemplate(curId, name);
-    renderTemplateEditor();
-  });
-
-  $('#npcb_prog_tpl_del').on('click', () => {
-    const curId = activeTemplateId();
-    if (isBuiltinTemplate(curId)) return;
-    deleteCustomTemplate(curId);
-    renderTemplateEditor();
-    updateAutoInjection();
-    refreshSceneBadges();
-    document.dispatchEvent(new CustomEvent('npcb-prog:rules-changed'));
-  });
-
-  $('#npcb_prog_tpl_revert').on('click', () => renderTemplateEditor());
-
-  $('#npcb_prog_tpl_save').on('click', () => {
-    const curId = activeTemplateId();
-    try {
-      const parsed = JSON.parse($('#npcb_prog_rules_box').val());
-      const res = saveCustomTemplate(curId, parsed);
-      $('#npcb_prog_rules_errors').html(res.errors.map(e => `<div>• ${esc(e)}</div>`).join(''));
-      if (res.ok) {
-        updateAutoInjection();
-        refreshSceneBadges();
-        renderDebugBox();
-        document.dispatchEvent(new CustomEvent('npcb-prog:rules-changed'));
-        globalThis.toastr?.success?.('Ruleset saved.', TITLE);
-      }
-    } catch (e) {
-      $('#npcb_prog_rules_errors').text(`JSON syntax error: ${e.message}`);
-    }
-  });
-
-  $('#npcb_prog_tpl_export').on('click', () => {
-    const cur = getTemplateRaw(activeTemplateId());
-    const blob = new Blob([JSON.stringify(cur, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${cur.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  });
-
-  $('#npcb_prog_tpl_import').on('click', () => $('#npcb_prog_tpl_file').click());
-  $('#npcb_prog_tpl_file').on('change', async function () {
-    const file = this.files?.[0];
-    this.value = '';
-    if (!file) return;
-    try {
-      const text = await file.text();
-      const parsed = JSON.parse(text);
-      const name = parsed.name || file.name.replace(/\.json$/i, '');
-      const res = createCustomTemplate(name, parsed);
-      renderTemplateEditor();
-      $('#npcb_prog_rules_errors').html(res.errors.map(e => `<div>• ${esc(e)}</div>`).join(''));
+  // the ruleset templates: Progression's tab of the TTRPG Rules drawer
+  mountRulesTemplates({
+    section: { id: 'progression', label: 'Progression', icon: 'fa-arrow-up-right-dots', order: 40 },
+    title: 'Ruleset templates',
+    prefix: 'npcb_prog',
+    intro: 'How characters advance: resources (XP…), the advance condition and cost, and what each category costs. See RULES.md.',
+    builtIns: BUILT_INS,
+    newRules: () => structuredClone(BLANK_TEMPLATE),
+    store: templateStore,
+    save: saveSettings,
+    validate: (rules) => validateRules(rules),
+    apply: () => {
+      applyActiveRules();
       updateAutoInjection();
       refreshSceneBadges();
+      renderDebugBox();
       document.dispatchEvent(new CustomEvent('npcb-prog:rules-changed'));
-      globalThis.toastr?.success?.(`Imported "${name}".`, TITLE);
-    } catch (e) {
-      globalThis.toastr?.error?.(`Import failed: ${e.message}`, TITLE);
-    }
+      return '';
+    },
+    exportName: 'progression-rules',
   });
 
   syncInjectMode();
-  renderTemplateEditor();
+  renderDebugBox();
 }

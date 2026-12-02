@@ -1,12 +1,12 @@
 # Ruleset schema (NPC Book - Progression)
 
-A ruleset is one JSON object. Every number is a **formula** (see README → *How a ruleset describes progression* for the variables and functions). Unknown keys are ignored. Missing keys take the defaults below.
+Rulesets are edited in **Extensions → TTRPG Rules → Progression** (the shared rules panel of the TTRPG extensions: New, Duplicate, Rename, Delete, Import, Export, Save). A ruleset is one JSON object. Every number is a **formula** (see README → *How a ruleset describes progression* for the variables and functions). Unknown keys are ignored. Missing keys take the defaults below.
 
 ## Top level
 
 | Key | Default | Meaning |
 |---|---|---|
-| `name` | `"Empty"` | Shown in the template list. |
+| `name` | the template's name | Ignored in the box: the template's own name (New, Duplicate, Rename) is used. |
 | `buttonLabel` | `"Advance"` | The button that opens the advancement window. |
 | `modalTitle` | `"Character Advancement"` | The window's title. |
 | `trackLevel` | `false` | `true`: characters have a level, and each advance raises it by 1. |

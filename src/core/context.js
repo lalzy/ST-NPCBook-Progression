@@ -1,5 +1,6 @@
 // Safe SillyTavern context, settings, and chat metadata accessors (works in browser and Node tests).
 import { MODULE, DEFAULTS } from './constants.js';
+import { isTemplateStore } from '../ui/rulesTemplates.js';
 
 let scratchSettings = null;
 let scratchChatMeta = {};
@@ -23,10 +24,11 @@ export function settings() {
     for (const [k, v] of Object.entries(DEFAULTS)) {
       if (s[k] === undefined) s[k] = structuredClone(v);
     }
-    if (!s.templates || typeof s.templates !== 'object') s.templates = {};
+    if (!isTemplateStore(s.rulesTemplates)) s.rulesTemplates = { active: 'core-xp', items: {} };
     return s;
   }
   if (!scratchSettings) scratchSettings = structuredClone(DEFAULTS);
+  if (!isTemplateStore(scratchSettings.rulesTemplates)) scratchSettings.rulesTemplates = { active: 'core-xp', items: {} };
   return scratchSettings;
 }
 
