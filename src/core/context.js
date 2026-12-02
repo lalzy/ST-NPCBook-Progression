@@ -5,11 +5,7 @@ let scratchSettings = null;
 let scratchChatMeta = {};
 
 export function ctx() {
-  try {
-    return globalThis.SillyTavern?.getContext?.() || null;
-  } catch {
-    return null;
-  }
+  return typeof SillyTavern !== 'undefined' ? SillyTavern.getContext() : null; // null: tests
 }
 
 export function hasChat() {
@@ -35,9 +31,8 @@ export function settings() {
 }
 
 export function saveSettings() {
-  try {
-    ctx()?.saveSettingsDebounced?.();
-  } catch { /* ignore in tests */ }
+  const c = ctx();
+  if (c) c.saveSettingsDebounced(); // no context: tests
 }
 
 export function chatMeta() {

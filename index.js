@@ -84,7 +84,7 @@ jQuery(() => {
   document.addEventListener('npcbooksheet:ready', () => refreshSceneBadges());
 
   const c = ctx();
-  c?.eventSource?.on?.(c.event_types?.CHAT_CHANGED, () => {
+  c.eventSource.on(c.event_types.CHAT_CHANGED, () => {
     updateAutoInjection();
     refreshSceneBadges();
   });

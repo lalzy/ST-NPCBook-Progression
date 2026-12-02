@@ -8,12 +8,10 @@ export function setMockSheetApi(api) {
 
 export function sheetApi() {
   if (overrideApi) return overrideApi;
-  try {
-    const api = globalThis.window?.NPCBookSheet;
-    return api && Number(api.apiVersion) >= 2 ? api : null;
-  } catch {
-    return null;
-  }
+  const api = globalThis.window?.NPCBookSheet;
+  if (!api) return null; // not loaded (yet)
+  if (!(Number(api.apiVersion) >= 2)) throw new Error('Progression needs the character sheet API 2 or newer.');
+  return api;
 }
 
 export function isSheetApiReady() {
