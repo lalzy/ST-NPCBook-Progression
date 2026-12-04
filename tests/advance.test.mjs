@@ -10,34 +10,34 @@ test('Core XP resources contain only xp, while category allowances are strictly 
 
   // Level 1 -> 2: only skill points
   st.resources.xp = 1000;
-  assert.deepEqual(describeWaitingAdvancement(st, CORE_XP_TEMPLATE).lines, ['+18 Skill Points']);
+  assert.deepEqual(describeWaitingAdvancement(st, CORE_XP_TEMPLATE).lines, ['+20 Skill Points']);
   const cats2 = activeCategories(st, CORE_XP_TEMPLATE).map(c => c.id);
   assert.deepEqual(cats2, ['skills']);
 
-  // Level 2 -> 3: skill points and a trait
-  st.level = 2;
-  st.resources.xp = 2000;
-  assert.deepEqual(describeWaitingAdvancement(st, CORE_XP_TEMPLATE).lines, ['+18 Skill Points', '+1 Trait']);
+  // Level 3 -> 4: skill points and a trait
+  st.level = 3;
+  st.resources.xp = 3000;
+  assert.deepEqual(describeWaitingAdvancement(st, CORE_XP_TEMPLATE).lines, ['+20 Skill Points', '+1 Trait']);
   const noAbility = createDraft();
   noAbility.abilities = ['Fireball'];
-  assert.equal(evaluateDraft(st, noAbility, CORE_XP_TEMPLATE).valid, false, 'no ability at level 3');
+  assert.equal(evaluateDraft(st, noAbility, CORE_XP_TEMPLATE).valid, false, 'no ability at level 4');
   const twoTraits = createDraft();
   twoTraits.traits = ['Alert', 'Tough'];
   assert.equal(evaluateDraft(st, twoTraits, CORE_XP_TEMPLATE).valid, false);
 
   const validDraft = createDraft();
-  validDraft.skills['Stealth'] = { name: 'Stealth', isNew: false, delta: 2 };
+  validDraft.skills['Stealth'] = { name: 'Stealth', isNew: false, delta: 20 };
   validDraft.traits = ['Alert'];
   const commit = buildCommitPayload(st, validDraft, CORE_XP_TEMPLATE);
   assert.equal(commit.ok, true, (commit.errors || []).join('; '));
-  assert.equal(commit.nextState.level, 3);
+  assert.equal(commit.nextState.level, 4);
   assert.equal(commit.nextState.resources.xp, 0);
   assert.deepEqual(commit.patch.traits, { add: ['Alert'] });
 
   // Level 7 -> 8: +2 attributes
   st.level = 7;
   st.resources.xp = 7000;
-  assert.deepEqual(describeWaitingAdvancement(st, CORE_XP_TEMPLATE).lines, ['+2 Attributes', '+18 Skill Points']);
+  assert.deepEqual(describeWaitingAdvancement(st, CORE_XP_TEMPLATE).lines, ['+2 Attributes', '+50 Skill Points']);
 });
 
 test('point-buy rejects overspending budget and builds atomic patch when valid', () => {

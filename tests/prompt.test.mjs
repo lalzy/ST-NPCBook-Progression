@@ -8,9 +8,8 @@ test('buildProgressionInstructions returns active ruleset instructions only when
   resetTestContext();
   assert.equal(buildProgressionInstructions(), '');
 
-  globalThis.SillyTavern = {
-    getContext: () => ({ chatId: 'chat-1', chat: [{}], extensionSettings: {} }),
-  };
+  const stCtx = { chatId: 'chat-1', chat: [{}], extensionSettings: {} };
+  globalThis.SillyTavern = { getContext: () => stCtx };
   selectTemplate('core-xp');
   const xpPrompt = buildProgressionInstructions();
   assert.equal(xpPrompt.includes('"xp"'), true);

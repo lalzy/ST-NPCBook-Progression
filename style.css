@@ -312,6 +312,7 @@
 .npcb-prog-settings .npcb-prog-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 4px 0; }
 .npcb-prog-settings textarea { font-family: var(--monoFontFamily, monospace); font-size: .85em; width: 100%; }
 .npcb-prog-dim { opacity: .65; font-size: .88em; }
+.npcb-prog-desc { font-style: italic; opacity: .8; font-size: .88em; margin-top: 1px; }
 .npcb-prog-small { font-size: .85em; margin: 4px 0; }
 .npcb-prog-ok { color: #6c6; }
 .npcb-prog-warn { color: #e9a84c; }

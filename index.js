@@ -10,6 +10,9 @@ import { registerProgressionMacro, updateAutoInjection } from './src/prompt/inje
 import { mountSettingsPanel } from './src/ui/settingsPanel.js';
 import { renderProgressionTab } from './src/ui/sceneTab.js';
 import { observeSceneBar, refreshSceneBadges } from './src/ui/sceneBadge.js';
+import { reachMilestone, applyNarrative, narrativeKeys, narrativeInstructions } from './src/engine/milestones.js';
+import { normalizeProgressionState } from './src/engine/state.js';
+import { getCharacterComputed, applySheetChanges } from './src/bridge/sheetApi.js';
 
 function buildNpcBookDefinition() {
   const r = activeRules();
@@ -17,8 +20,11 @@ function buildNpcBookDefinition() {
     id: EXT_ID,
     label: 'Progression',
     defaultData: () => defaultProgressionState(activeRules()),
-    entryKeys: r.trackerKeys,
-    sceneTabs: [
+    entryKeys: [...new Set([...r.trackerKeys, ...narrativeKeys(r)])],
+    // narrative milestones: the tracker key is told only for the characters present that have the milestone's trait
+    instructions: () => (settings().enabled ? narrativeInstructions(activeRules(), presentCharacters()) : ''),
+    // with the character sheet, progression is a section of its Overview tab (Sheet API v2.4); only without it its own tab
+    sceneTabs: overviewApi() ? [] : [
       {
         id: 'progression',
         label: 'Progression',
@@ -34,19 +40,77 @@ function buildNpcBookDefinition() {
       debugLog('tracker:fromTracker', { entry, changed, state });
       return changed ? state : defaultProgressionState(activeRules());
     },
-    onTrackerEntry({ id, kind, data, entry }) {
-      const { state, changed } = applyTrackerAwards(data, entry, activeRules());
-      debugLog('tracker:onTrackerEntry', { id, kind, entry, changed, state });
-      return changed ? state : undefined;
+    onTrackerEntry({ id, kind, name, data, entry }) {
+      const rules = activeRules();
+      const { state, changed } = applyTrackerAwards(data, entry, rules);
+      // the story's steps of a narrative milestone (only while progression is on)
+      const st = changed ? state : normalizeProgressionState(data, rules);
+      const key = kind === 'user' ? 'user' : id;
+      const stepped = settings().enabled && applyNarrative(rules, st, entry, { key, who: name }, milestoneDeps());
+      debugLog('tracker:onTrackerEntry', { id, kind, entry, changed, stepped, state: st });
+      return changed || stepped ? st : undefined;
     },
   };
 }
 
+/** What a milestone needs from the sheet and NPC Book (the trait names, the sheet's changes, the cutscene). */
+const milestoneDeps = () => ({
+  traitNames: (key) => getCharacterComputed(key)?.traitNames || [],
+  applyChanges: (key, patch) => applySheetChanges(key, patch),
+  playCutscene: (o) => globalThis.window?.NPCBook?.playCutscene?.(o),
+});
+
+/** The characters of the scene the next prompt describes (you and the NPCs present): [{ name, traitNames }]. */
+function presentCharacters() {
+  const npc = globalThis.window?.NPCBook;
+  const scene = npc?.getPromptScene?.() || npc?.getChatScene?.() || null;
+  const out = [];
+  const you = getCharacterComputed('user');
+  if (you) out.push({ name: ctx()?.name1 || 'the player', traitNames: you.traitNames });
+  const inst = scene?.instances || {};
+  const ids = Array.isArray(scene?.active) ? scene.active : Object.keys(inst);
+  for (const id of ids) {
+    const c = getCharacterComputed(id);
+    const name = (Array.isArray(inst) ? inst.find(x => x?.id === id) : inst[id])?.name || npc?.getInstance?.(id)?.name;
+    if (c && name) out.push({ name, traitNames: c.traitNames });
+  }
+  return out;
+}
+
+/** The character sheet's Overview tab (Sheet API v2.4), or null. */
+const overviewApi = () => (typeof globalThis.window?.NPCBookSheet?.registerOverview === 'function' ? globalThis.window.NPCBookSheet : null);
+
+/** Progression's section on the sheet's Overview tab: experience and what is waiting (it stores its own data; the sheet shows the level). */
+function registerOverviewSection() {
+  overviewApi()?.registerOverview({
+    id: EXT_ID,
+    label: 'Progression',
+    order: 10,
+    render(host, { kind, id }) {
+      renderProgressionTab(host, { kind, id, data: {}, inOverview: true });
+    },
+  });
+}
+
 export function syncNpcBookRegistration() {
+  registerOverviewSection();
   const npcApi = globalThis.window?.NPCBook;
   if (!npcApi?.registerExtension) return;
   npcApi.registerExtension(buildNpcBookDefinition());
   refreshSceneBadges();
+}
+
+/**
+ * Combat Mode's signals (its effect `signal`: The Ritual, Divinity): a milestone of the active rules answers them, while
+ * progression is on. The cutscene is NPC Book's (playCutscene, API 24).
+ */
+function hookCombatSignals() {
+  const attach = (cm) => cm?.api?.on?.('signal', (fight, s) => {
+    if (!settings().enabled) return null;
+    return reachMilestone(activeRules(), { name: s?.name, key: s?.npcId, who: s?.subject?.name }, milestoneDeps());
+  });
+  if (window.CombatMode?.api) attach(window.CombatMode);
+  else document.addEventListener('combatmode:ready', (e) => attach(e.detail || window.CombatMode), { once: true });
 }
 
 jQuery(() => {
@@ -56,6 +120,7 @@ jQuery(() => {
   registerProgressionMacro();
   updateAutoInjection();
   observeSceneBar();
+  hookCombatSignals();
 
   window.NPCBookProgression = {
     version: VERSION,
@@ -84,7 +149,8 @@ jQuery(() => {
   document.addEventListener('npcb-prog:rules-changed', () => syncNpcBookRegistration());
   document.addEventListener('npcbook:message', () => refreshSceneBadges());
   document.addEventListener('npcbooksheet:changed', () => refreshSceneBadges());
-  document.addEventListener('npcbooksheet:ready', () => refreshSceneBadges());
+  // the sheet came up after this extension: progression moves onto its Overview tab
+  document.addEventListener('npcbooksheet:ready', () => { syncNpcBookRegistration(); refreshSceneBadges(); });
 
   const c = ctx();
   c.eventSource.on(c.event_types.CHAT_CHANGED, () => {

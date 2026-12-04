@@ -156,6 +156,8 @@ function parseAndEval(tokens, vars) {
 
     if (t.type === 'var') {
       consume();
+      // {TRAIT_<name>}: 1 when the character's sheet has that trait, else 0 (state.js traitVar)
+      if (/^TRAIT_/.test(t.name) && !(vars && Object.prototype.hasOwnProperty.call(vars, t.name))) return 0;
       if (!vars || !Object.prototype.hasOwnProperty.call(vars, t.name)) {
         throw new Error(`Unknown variable "{${t.name}}"`);
       }

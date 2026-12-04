@@ -1,7 +1,7 @@
 // Pure advancement staging, budget/pick calculation, validation, and atomic commit payload builder.
 import { evalFormula } from '../rules/formula.js';
 import { normalizeRules } from '../rules/ruleset.js';
-import { normalizeProgressionState, buildFormulaVars, evaluateReadiness } from './state.js';
+import { normalizeProgressionState, buildFormulaVars, evaluateReadiness, traitVar, levelOf } from './state.js';
 
 const copy = (o) => JSON.parse(JSON.stringify(o ?? null));
 const lc = (s) => String(s ?? '').trim().toLowerCase();
@@ -22,7 +22,8 @@ export function previewPostAdvancePool(rawState, rawRules, sheetComputed = null)
   const st = normalizeProgressionState(rawState, r);
   const vars = buildFormulaVars(st, r, sheetComputed);
 
-  const nextLevel = r.trackLevel ? st.level + 1 : st.level;
+  const level = levelOf(st, sheetComputed);
+  const nextLevel = r.trackLevel ? level + 1 : level;
   const pool = { ...st.resources };
 
   for (const [resKey, expr] of Object.entries(r.advanceCost || {})) {
@@ -30,7 +31,7 @@ export function previewPostAdvancePool(rawState, rawRules, sheetComputed = null)
     pool[resKey] = (Number(pool[resKey]) || 0) - cost;
   }
 
-  const nextVars = { ...vars, LEVEL: nextLevel, Level: nextLevel, NEXT_LEVEL: nextLevel, NextLevel: nextLevel, PREV_LEVEL: st.level };
+  const nextVars = { ...vars, LEVEL: nextLevel, Level: nextLevel, NEXT_LEVEL: nextLevel, NextLevel: nextLevel, PREV_LEVEL: level };
   for (const res of r.resources) {
     if (res.perAdvance) {
       const grant = evalFormula(res.perAdvance, nextVars, 0);
@@ -50,30 +51,58 @@ export function previewPostAdvancePool(rawState, rawRules, sheetComputed = null)
   return { nextLevel, pool, vars: nextVars };
 }
 
-export function activeCategories(rawState, rawRules, sheetComputed = null) {
+/**
+ * Formula names that depend on this advance's picks and on what the sheet still offers:
+ *   PICKED_TRAIT_<name>   1 for each trait picked in this draft (a category the trait opens: Learned's abilities)
+ *   OPEN_TRAITS           library traits the character can still take (-1: not known, no sheet)
+ *   OPEN_POSITIVE_TRAITS  the same, without the negative ones (a trait whose kind is 'negative')
+ */
+export function draftVars(draft, sheetCtx = {}) {
+  const vars = {};
+  for (const name of Array.isArray(draft?.traits) ? draft.traits : []) vars[`PICKED_${traitVar(name)}`] = 1;
+  const open = sheetCtx?.openTraits;
+  vars.OPEN_TRAITS = Number.isFinite(open?.all) ? open.all : -1;
+  vars.OPEN_POSITIVE_TRAITS = Number.isFinite(open?.positive) ? open.positive : -1;
+  return vars;
+}
+
+/** A category's pool: its sharedPool, else its own id (what carryOver banks by). */
+export const poolOf = (cat) => cat.sharedPool || cat.id;
+
+/**
+ * The categories open on this advance. With carryOver rules, a category that isn't open by its availableWhen but has
+ * points banked is open too, flagged `bankedOnly` (it gives only what was banked, not its own budget).
+ */
+export function activeCategories(rawState, rawRules, sheetComputed = null, extraVars = null) {
   const r = normalizeRules(rawRules);
   const st = normalizeProgressionState(rawState, r);
-  const nextLevel = r.trackLevel ? st.level + 1 : st.level;
+  const level = levelOf(st, sheetComputed);
+  const nextLevel = r.trackLevel ? level + 1 : level;
   const vars = {
     ...buildFormulaVars(st, r, sheetComputed),
+    ...(extraVars || draftVars(null)),
     NEXT_LEVEL: nextLevel,
     NextLevel: nextLevel,
   };
-  return r.categories.filter(cat => {
-    if (!cat.availableWhen) return true;
-    return evalFormula(cat.availableWhen, vars, 0) > 0;
-  });
+  const out = [];
+  for (const cat of r.categories) {
+    if (!cat.availableWhen || evalFormula(cat.availableWhen, vars, 0) > 0) out.push(cat);
+    else if ((st.banked[poolOf(cat)] || 0) > 0) out.push({ ...cat, bankedOnly: true });
+  }
+  return out;
 }
 
-export function evaluateCategoryBudgets(cats, nextVars) {
+/** Each category's budget on this advance (null: no budget), plus what is banked for its pool (carryOver). */
+export function evaluateCategoryBudgets(cats, nextVars, banked = {}) {
   const budgets = {};
   const sharedBudgets = {};
   for (const cat of cats) {
     if (cat.budget !== '' && cat.budget !== null && cat.budget !== undefined) {
-      const b = Math.max(0, Math.floor(evalFormula(cat.budget, nextVars, 0)));
+      const own = cat.bankedOnly ? 0 : Math.max(0, Math.floor(evalFormula(cat.budget, nextVars, 0)));
+      const b = own + (Number(banked?.[poolOf(cat)]) || 0);
       budgets[cat.id] = b;
       if (cat.sharedPool) {
-        if (sharedBudgets[cat.sharedPool] === undefined) sharedBudgets[cat.sharedPool] = b;
+        if (sharedBudgets[cat.sharedPool] === undefined || sharedBudgets[cat.sharedPool] < b) sharedBudgets[cat.sharedPool] = b;
       }
     } else {
       budgets[cat.id] = null;
@@ -87,7 +116,7 @@ export function describeWaitingAdvancement(rawState, rawRules, sheetComputed = n
   const st = normalizeProgressionState(rawState, r);
   const { nextLevel, pool, vars } = previewPostAdvancePool(st, r, sheetComputed);
   const cats = activeCategories(st, r, sheetComputed);
-  const { budgets } = evaluateCategoryBudgets(cats, vars);
+  const { budgets } = evaluateCategoryBudgets(cats, vars, st.banked);
 
   const lines = [];
 
@@ -119,6 +148,7 @@ export function describeWaitingAdvancement(rawState, rawRules, sheetComputed = n
       });
       lines.push(`${cat.label} (${costParts.join(', ')})`);
     } else if (typeof cat.maxPicks === 'number' && cat.maxPicks > 0) {
+      const unit = cat.unitLabel || cat.label;
       const plural = cat.maxPicks === 1 || unit.endsWith('s') ? unit : `${unit}s`;
       lines.push(`+${cat.maxPicks} ${plural}`);
     } else {
@@ -146,6 +176,82 @@ function diffModifier(sheetRules, diffName) {
 }
 
 /**
+ * The sheet patch (Sheet API applyChanges) of a level-up draft: its attributes, secondary stats, skills and picks,
+ * without the level. buildCommitPayload sends it; the modal checks prerequisites against it (the staged draft, not the
+ * sheet as it was before the level-up). Valid or not.
+ */
+export function draftPatch(draft, rawRules, sheetCtx = {}) {
+  const r = normalizeRules(rawRules);
+  const d = draft || createDraft();
+  const patch = {};
+
+  const attrs = { ...r.autoGrants.attrs };
+  for (const [k, rawDelta] of Object.entries(d.attrs || {})) {
+    const delta = Math.round(Number(rawDelta) || 0);
+    if (delta) attrs[k] = (attrs[k] || 0) + delta;
+  }
+  if (Object.keys(attrs).length) {
+    patch.attrs = attrs;
+    patch.mode = 'delta';
+  }
+
+  const sec = { ...r.autoGrants.sec };
+  for (const [k, rawDelta] of Object.entries(d.sec || {})) {
+    const delta = Math.round(Number(rawDelta) || 0);
+    if (delta) sec[k] = (sec[k] || 0) + delta;
+  }
+  if (Object.keys(sec).length) {
+    patch.sec = sec;
+    patch.secMode = 'delta';
+  }
+
+  const sheet = sheetCtx.sheet || null;
+  const computed = sheetCtx.computed || null;
+  const sheetRules = sheetCtx.sheetRules || {};
+  const skills = [];
+
+  for (const [name, entry] of Object.entries(d.skills || {})) {
+    const delta = Math.round(Number(entry?.delta) || 0);
+    if (!delta) continue;
+    const ch = { name };
+    if (entry.attr) ch.attr = entry.attr;
+    if (entry.diff) ch.diff = entry.diff;
+
+    const existing = (sheet?.skills || []).find(s => lc(s.name) === lc(name));
+    const hasPts = given(existing?.points) || given(existing?.pts);
+    if (sheetRules.skillsUsePoints && existing && !hasPts && given(existing.level)) {
+      const attrKey = existing.attr || entry.attr || sheetRules.skillAttrs?.[0] || '';
+      const attrVal = Number(computed?.attrs?.[attrKey] ?? sheet?.attrs?.[attrKey]);
+      if (Number.isFinite(attrVal)) {
+        const curRel = Number(existing.level) - attrVal;
+        ch.setLevel = curRel + delta;
+      } else {
+        ch.levelDelta = delta;
+      }
+    } else if (!sheetRules.skillsUsePoints && skillCatOf(r)) {
+      // a point raises the skill by the category's levelStep, never past levelMax
+      const cat = skillCatOf(r);
+      const pv = previewSkillLevel(name, entry, sheet, computed, sheetRules, null, sheetCtx.skillLevelFor, { step: cat.levelStep, max: cat.levelMax, baseFor: sheetCtx.skillBaseFor, newCost: cat.newSkillCost });
+      ch.levelDelta = Number.isFinite(pv.next - pv.current) ? pv.next - pv.current : delta * cat.levelStep;
+    } else {
+      ch.levelDelta = delta;
+    }
+    skills.push(ch);
+  }
+  if (skills.length) patch.skills = skills;
+
+  if (Array.isArray(d.traits) && d.traits.length) {
+    patch.traits = { add: [...d.traits] };
+  }
+
+  if (Array.isArray(d.abilities) && d.abilities.length) {
+    patch.abilities = { add: [...d.abilities] };
+  }
+
+  return patch;
+}
+
+/**
  * A skill's level now and after the draft's points. opts: { step (levels a point buys, the category's levelStep),
  * max (levelMax), baseFor (the sheet's skillBaseFor: the level a new skill starts at), newCost (the category's
  * newSkillCost: points a new skill takes to be learned at its baseline, before points raise it) }.
@@ -159,6 +265,12 @@ export function previewSkillLevel(name, entry, sheet, computed, sheetRules, skil
   const newCost = Number(opts.newCost) > 0 ? Number(opts.newCost) : 0;
   const cap = (n) => (max !== null ? Math.min(n, max) : n);
 
+  // the skill's own (raw) level: what levelMax caps. The sheet's computed level adds its traits' and worn armor's
+  // modifiers (Plate: Athletics -15, Nimble: +10), which neither raise nor lower the cap
+  if (existing && given(existing.level) && !compSk?.fromPoints) {
+    const cur = Number(existing.level);
+    return { current: cur, next: cap(cur + delta * step), isNew: false };
+  }
   if (compSk && given(compSk.level)) {
     const cur = Number(compSk.level);
     return { current: cur, next: cap(cur + delta * step), isNew: !existing };
@@ -204,9 +316,12 @@ export function evaluateDraft(rawState, draft, rawRules, sheetCtx = {}) {
   const skillPointsFor = typeof sheetCtx.skillPointsFor === 'function' ? sheetCtx.skillPointsFor : null;
 
   const readiness = evaluateReadiness(st, r, computed);
-  const { nextLevel, pool, vars } = previewPostAdvancePool(st, r, computed);
-  const cats = activeCategories(st, r, computed);
-  const { budgets, sharedBudgets } = evaluateCategoryBudgets(cats, vars);
+  const preview = previewPostAdvancePool(st, r, computed);
+  const { nextLevel, pool } = preview;
+  const dv = draftVars(d, sheetCtx);
+  const vars = { ...preview.vars, ...dv };
+  const cats = activeCategories(st, r, computed, dv);
+  const { budgets, sharedBudgets } = evaluateCategoryBudgets(cats, vars, st.banked);
 
   const spent = {};
   for (const res of r.resources) spent[res.key] = 0;
@@ -331,33 +446,58 @@ export function evaluateDraft(rawState, draft, rawRules, sheetCtx = {}) {
   }
   if (skillCat) checkCategoryLimit(skillCat, skillPicks);
 
-  // Traits
-  const traitCat = cats.find(c => c.kind === 'traits');
+  // Traits and abilities: one list each. With more than one open category of the kind (Learned's two abilities next to
+  // a milestone ability), the picks fill the categories in their order, each up to what it allows; the last one takes the rest
+  const picksOf = (kind, list, label) => {
+    const kindCats = cats.filter(c => c.kind === kind);
+    if (list.length > 0 && !kindCats.length) errors.push(`${label} cannot be acquired in this advancement.`);
+    let left = list.length;
+    kindCats.forEach((cat, i) => {
+      let room = Infinity;
+      if (cat.sharedPool) room = Math.max(0, (sharedBudgets[cat.sharedPool] ?? 0) - (sharedPicksUsed[cat.sharedPool] || 0));
+      else if (budgets[cat.id] !== null && budgets[cat.id] !== undefined) room = budgets[cat.id];
+      if (typeof cat.maxPicks === 'number' && cat.maxPicks > 0) room = Math.min(room, cat.maxPicks);
+      const take = i === kindCats.length - 1 ? left : Math.min(left, room);
+      left -= take;
+      checkCategoryLimit(cat, take);
+      addCost(cat.cost, take);
+    });
+  };
   const traitList = Array.isArray(d.traits) ? d.traits : [];
-  if (traitList.length > 0 && !traitCat) {
-    errors.push('Traits cannot be acquired in this advancement.');
+  picksOf('traits', traitList, 'Traits');
+  // the kinds of trait the open trait categories take (entryKinds: a level-up takes positive ones only)
+  const kindsOk = cats.filter(c => c.kind === 'traits').flatMap(c => (c.entryKinds?.length ? c.entryKinds : ['positive', 'negative']));
+  if (sheetCtx?.traitKind) for (const name of traitList) {
+    const k = sheetCtx.traitKind(name);
+    if (k && !kindsOk.includes(k)) errors.push(`Trait "${name}" is ${k}: this advancement takes ${[...new Set(kindsOk)].join(' or ')} traits only.`);
   }
-  if (traitCat) {
-    checkCategoryLimit(traitCat, traitList.length);
-    addCost(traitCat.cost, traitList.length);
-  }
-
-  // Abilities
-  const abilityCat = cats.find(c => c.kind === 'abilities');
   const abilityList = Array.isArray(d.abilities) ? d.abilities : [];
-  if (abilityList.length > 0 && !abilityCat) {
-    errors.push('Abilities cannot be acquired in this advancement.');
-  }
-  if (abilityCat) {
-    checkCategoryLimit(abilityCat, abilityList.length);
-    addCost(abilityCat.cost, abilityList.length);
-  }
+  picksOf('abilities', abilityList, 'Abilities');
 
   for (const [poolName, allowed] of Object.entries(sharedBudgets)) {
     const used = sharedPicksUsed[poolName] || 0;
     if (used > allowed) {
       const labels = cats.filter(c => c.sharedPool === poolName).map(c => c.label).join(' / ');
       errors.push(`${labels}: selected ${used}, ruleset allows ${allowed}.`);
+    }
+  }
+
+  // what is left in each budgeted pool: kept for the next advance (carryOver), else it must all be allocated first
+  const unallocated = {};
+  for (const cat of cats) {
+    const pk = poolOf(cat);
+    if (pk in unallocated) continue;
+    const allowed = cat.sharedPool ? sharedBudgets[cat.sharedPool] : budgets[cat.id];
+    if (allowed === null || allowed === undefined) continue;
+    const used = cat.sharedPool ? (sharedPicksUsed[cat.sharedPool] || 0) : (categoryPicks[cat.id] || 0);
+    unallocated[pk] = Math.max(0, allowed - used);
+  }
+  if (!r.carryOver) {
+    for (const [pk, left] of Object.entries(unallocated)) {
+      if (left <= 0) continue;
+      const group = cats.filter(c => poolOf(c) === pk);
+      const units = group.map(c => c.unitLabel || c.label).join(' or ');
+      errors.push(`${group.map(c => c.label).join(' / ')}: ${left} ${units} left to allocate.`);
     }
   }
 
@@ -388,6 +528,8 @@ export function evaluateDraft(rawState, draft, rawRules, sheetCtx = {}) {
     budgets,
     sharedBudgets,
     sharedPicksUsed,
+    unallocated,
+    cats,
     vars,
   };
 }
@@ -404,80 +546,26 @@ export function buildCommitPayload(rawState, draft, rawRules, sheetCtx = {}) {
     return { ok: false, errors: evalRes.errors };
   }
 
-  const patch = {};
-
-  const attrs = { ...r.autoGrants.attrs };
-  for (const [k, rawDelta] of Object.entries(d.attrs || {})) {
-    const delta = Math.round(Number(rawDelta) || 0);
-    if (delta) attrs[k] = (attrs[k] || 0) + delta;
-  }
-  if (Object.keys(attrs).length) {
-    patch.attrs = attrs;
-    patch.mode = 'delta';
-  }
-
-  const sec = { ...r.autoGrants.sec };
-  for (const [k, rawDelta] of Object.entries(d.sec || {})) {
-    const delta = Math.round(Number(rawDelta) || 0);
-    if (delta) sec[k] = (sec[k] || 0) + delta;
-  }
-  if (Object.keys(sec).length) {
-    patch.sec = sec;
-    patch.secMode = 'delta';
-  }
-
-  const sheet = sheetCtx.sheet || null;
+  const patch = draftPatch(d, r, sheetCtx);
   const computed = sheetCtx.computed || null;
-  const sheetRules = sheetCtx.sheetRules || {};
-  const skills = [];
 
-  for (const [name, entry] of Object.entries(d.skills || {})) {
-    const delta = Math.round(Number(entry?.delta) || 0);
-    if (!delta) continue;
-    const ch = { name };
-    if (entry.attr) ch.attr = entry.attr;
-    if (entry.diff) ch.diff = entry.diff;
-
-    const existing = (sheet?.skills || []).find(s => lc(s.name) === lc(name));
-    const hasPts = given(existing?.points) || given(existing?.pts);
-    if (sheetRules.skillsUsePoints && existing && !hasPts && given(existing.level)) {
-      const attrKey = existing.attr || entry.attr || sheetRules.skillAttrs?.[0] || '';
-      const attrVal = Number(computed?.attrs?.[attrKey] ?? sheet?.attrs?.[attrKey]);
-      if (Number.isFinite(attrVal)) {
-        const curRel = Number(existing.level) - attrVal;
-        ch.setLevel = curRel + delta;
-      } else {
-        ch.levelDelta = delta;
-      }
-    } else if (!sheetRules.skillsUsePoints && skillCatOf(r)) {
-      // a point raises the skill by the category's levelStep, never past levelMax
-      const cat = skillCatOf(r);
-      const pv = previewSkillLevel(name, entry, sheet, computed, sheetRules, null, sheetCtx.skillLevelFor, { step: cat.levelStep, max: cat.levelMax, baseFor: sheetCtx.skillBaseFor, newCost: cat.newSkillCost });
-      ch.levelDelta = Number.isFinite(pv.next - pv.current) ? pv.next - pv.current : delta * cat.levelStep;
-    } else {
-      ch.levelDelta = delta;
-    }
-    skills.push(ch);
-  }
-  if (skills.length) patch.skills = skills;
-
-  if (Array.isArray(d.traits) && d.traits.length) {
-    patch.traits = { add: [...d.traits] };
-  }
-
-  if (Array.isArray(d.abilities) && d.abilities.length) {
-    patch.abilities = { add: [...d.abilities] };
-  }
-
+  // the level: the sheet's (it owns it), else Progression's own (no sheet)
+  const fromLevel = levelOf(st, computed);
+  if (computed) { if (evalRes.nextLevel !== fromLevel) patch.level = evalRes.nextLevel; }
   const nextState = copy(st);
-  nextState.level = evalRes.nextLevel;
+  if (!computed) nextState.level = evalRes.nextLevel;
   nextState.advancements += 1;
+  // carryOver: what was not allocated waits for the next advance (none is lost); otherwise all of it was allocated
+  nextState.banked = {};
+  if (r.carryOver) {
+    for (const [pk, left] of Object.entries(evalRes.unallocated)) if (left > 0) nextState.banked[pk] = left;
+  }
   for (const [k, rem] of Object.entries(evalRes.remaining)) {
     nextState.resources[k] = Math.max(0, Number(rem) || 0);
   }
   nextState.history.push({
     at: Date.now(),
-    fromLevel: st.level,
+    fromLevel,
     toLevel: evalRes.nextLevel,
     patch: copy(patch),
   });

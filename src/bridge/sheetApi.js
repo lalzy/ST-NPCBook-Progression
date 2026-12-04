@@ -22,8 +22,11 @@ export function getCharacterSheet(key) {
   return sheetApi()?.getSheet?.(key) ?? null;
 }
 
+/** The sheet's computed values, with `traitNames` (its traits: the {TRAIT_<name>} formula variables). */
 export function getCharacterComputed(key) {
-  return sheetApi()?.getComputed?.(key) ?? null;
+  const c = sheetApi()?.getComputed?.(key) ?? null;
+  if (!c) return null;
+  return { ...c, traitNames: (getCharacterSheet(key)?.traits || []).map(t => t?.name).filter(Boolean) };
 }
 
 export function getSheetRules() {
@@ -43,10 +46,11 @@ export function getSheetLibrary(kind) {
   return sheetApi()?.getLibrary?.(kind) ?? [];
 }
 
-export function canAcquireFromSheet(key, kind, entryOrName, vars = {}) {
+/** `patch`: the level-up's staged changes (draftPatch): checked as if they were on the sheet already (Sheet API v2.7). */
+export function canAcquireFromSheet(key, kind, entryOrName, vars = {}, patch = null) {
   const api = sheetApi();
   if (!api?.canAcquire) return { allowed: true };
-  return api.canAcquire(key, kind, entryOrName, vars);
+  return api.canAcquire(key, kind, entryOrName, vars, patch ? { patch } : {});
 }
 
 export function applySheetChanges(key, patch) {
@@ -55,6 +59,11 @@ export function applySheetChanges(key, patch) {
     return { ok: false, error: 'NPC Book Character Sheet (v1.10+) is not loaded.' };
   }
   return api.applyChanges(key, patch);
+}
+
+/** The sheet's Playmode is on (Sheet API v2.6): nothing new is made by hand, so no "+ Create New". */
+export function sheetPlaymode() {
+  return !!sheetApi()?.playmode?.();
 }
 
 export async function openSheetCreator(kind) {
@@ -72,5 +81,18 @@ export function buildSheetContext(key) {
     skillLevelFor: api?.skillLevelFor || null,
     skillPointsFor: api?.skillPointsFor || null,
     skillBaseFor: api?.skillBaseFor || null,
+    openTraits: openTraits(key),
+    // a library trait's kind ('positive' | 'negative'), or '' when the library has no such trait
+    traitKind: (name) => traitKindOf(getSheetLibrary('traits').find(t => String(t?.name ?? '').trim().toLowerCase() === String(name ?? '').trim().toLowerCase())),
   };
+}
+
+/** A trait's kind: 'negative', else 'positive' ('' for none). */
+export const traitKindOf = (t) => (t ? (String(t.kind ?? '').toLowerCase() === 'negative' ? 'negative' : 'positive') : '');
+
+/** How many library traits the character can still take, and how many of them aren't negative (null: no sheet). */
+function openTraits(key) {
+  if (!sheetApi()?.canAcquire) return null;
+  const open = getSheetLibrary('traits').filter(t => canAcquireFromSheet(key, 'traits', t).allowed);
+  return { all: open.length, positive: open.filter(t => String(t?.kind ?? '').toLowerCase() !== 'negative').length };
 }

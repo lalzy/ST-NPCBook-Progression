@@ -18,7 +18,7 @@ test('normalizeRules preserves null maxPicks across repeated normalization passe
   const twice = normalizeRules(once);
   const skillCat = twice.categories.find(c => c.id === 'skills');
   assert.equal(skillCat.maxPicks, null);
-  assert.equal(skillCat.budget, '18');
+  assert.equal(skillCat.budget, 'if({NEXT_LEVEL} == 5 or {NEXT_LEVEL} == 8 or {NEXT_LEVEL} == 10, 50, if({NEXT_LEVEL} == 9, 40, if({NEXT_LEVEL} >= 6, 30, 20))) + 10 * {TRAIT_Quick_Study}');
   assert.equal(skillCat.levelStep, 1);
   assert.equal(skillCat.newSkillCost, 1);
   assert.deepEqual(validateRules(CORE_XP_TEMPLATE), []);

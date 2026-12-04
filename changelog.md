@@ -1,3 +1,9 @@
+# 0.8.3
+- Fixed progression bug (carry-over state).
+- Fixed level up bug for core rules (negative traits being enforced with no traits).
+- Ruleset changes. Systems that allow partial level up allocation (FAllout for example) can now do so, systems that do not allow it (D&D, our core rules) do not allow level up unless all level-up resources are spent.
+- Core rule balance fixes
+
 # 0.8.2
 - Added changelog.md
 - massive core changes for better balancing and bug-fixing.

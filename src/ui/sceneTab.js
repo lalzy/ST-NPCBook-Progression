@@ -4,7 +4,7 @@
 import { EXT_ID } from '../core/constants.js';
 import { activeRules } from '../core/settings.js';
 import { evalFormula } from '../rules/formula.js';
-import { normalizeProgressionState, buildFormulaVars, evaluateReadiness } from '../engine/state.js';
+import { normalizeProgressionState, buildFormulaVars, evaluateReadiness, levelOf } from '../engine/state.js';
 import { setResourceValue, setGateValue } from '../engine/tracker.js';
 import { describeWaitingAdvancement } from '../engine/advance.js';
 import { getCharacterComputed } from '../bridge/sheetApi.js';
@@ -89,7 +89,8 @@ export function renderProgressionTab(host, ctx, editingResKey = null) {
     ? `Waiting on Level ${waiting.nextLevel}`
     : 'Available on Advancement';
 
-  const waitingHtml = waiting.lines.length
+  // at the maximum level there is no next level: nothing is waiting and there is no level-up
+  const waitingHtml = !readiness.atMaxLevel && waiting.lines.length
     ? `
       <div class="npcb-prog-section">
         <div class="npcb-prog-sub">${esc(waitingHeader)}</div>
@@ -120,16 +121,16 @@ export function renderProgressionTab(host, ctx, editingResKey = null) {
   host.html(`
     <div class="npcb-prog-tab">
       <div class="npcb-prog-head">
-        ${r.trackLevel ? `<span class="npcb-prog-lvl">Level ${st.level}</span>` : ''}
+        ${r.trackLevel && !ctx.inOverview ? `<span class="npcb-prog-lvl">Level ${levelOf(st, computed)}</span>` : ''}
         <div class="npcb-prog-pills">${resourcePillsHtml || '<span class="npcb-prog-dim">No resources configured.</span>'}</div>
       </div>
       ${pct !== null ? `<div class="npcb-prog-bar"><div style="width:${pct}%"></div></div>` : ''}
       ${waitingHtml}
       ${gateRows ? `<div class="npcb-prog-section">${gateRows}</div>` : ''}
       ${statusNote}
-      <button type="button" class="menu_button npcb-prog-adv-btn ${readiness.ready ? 'npcb-prog-ready' : ''}" data-act="open-advance">
+      ${readiness.atMaxLevel ? '' : `<button type="button" class="menu_button npcb-prog-adv-btn ${readiness.ready ? 'npcb-prog-ready' : ''}" data-act="open-advance">
         <i class="fa-solid fa-arrow-up-right-dots"></i> ${esc(btnLabel)}
-      </button>
+      </button>`}
     </div>
   `);
 

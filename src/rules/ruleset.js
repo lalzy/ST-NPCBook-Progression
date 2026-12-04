@@ -11,6 +11,9 @@ export const EMPTY_RULES = {
   trackLevel: false,
   startLevel: 1,
   maxLevel: null,
+  // false: everything an advance gives must be allocated before it can be confirmed (Core, D&D); true: what is left
+  // is kept for the next advance (GURPS-style)
+  carryOver: false,
   resources: [],
   gates: [],
   advanceCondition: '',
@@ -22,6 +25,9 @@ export const EMPTY_RULES = {
     notes: '',
   },
   categories: [],
+  // hidden milestones (engine/milestones.js): a signal another extension sends (Combat Mode's effect `signal`) that
+  // changes the character for good, with a cutscene (NPC Book's playCutscene). Only while progression is on
+  milestones: [],
   trackerKeys: [],
   promptInstructions: '',
 };
@@ -37,10 +43,18 @@ export const CORE_XP_TEMPLATE = {
   modalTitle: 'Level Up',
   trackLevel: true,
   startLevel: 1,
-  // balanced around 10 levels: every level 18 skill points (1 point = +1 skill level, a new skill costs 1 and starts at
-  // its baseline 20), +2 attributes at 8, a trait at 3, 6 and 9, and at 4, 7 and 10 one milestone: an ability or an
-  // attribute (a shared pool, so characters without spells still get something)
-  maxLevel: 10,
+  // balanced around 10 levels. Skill points each level (+10 with the Quick Study trait; 1 point = +1 skill level, a new
+  // skill costs 1 and starts at its baseline 5), and on top of them:
+  //   2: 20 · 3: 20, +1 attribute or +1 ability · 4: 20, +1 trait · 5: 50, +1 attribute · 6: 30 · 7: 30, +1 trait or
+  //   +1 ability · 8: 50, +2 attributes · 9: 40, +1 attribute or +1 ability · 10: 50, +2 attributes and (+1 ability or +1 trait).
+  // The level is the character sheet's (it owns it: this raises it); without a sheet, the level kept here.
+  // Traits on a level-up are positive only (negative ones are taken when the character is made). Everything must be
+  // allocated: nothing carries over. Learned picked on a level-up brings two more abilities; at level 4 with no positive
+  // trait left to take, the trait is +1 attribute (at 7 and 10 the ability is left).
+  // 10, two more (11 and 12) after an ascension (The Ritual: a lich, Divinity: a celestial, War God's Trial: the war god
+  // incarnate, Mail order bride!: a Russian doll, The Last Supper: the Maw): the milestones below put on their trait
+  maxLevel: '10 + 2 * min(1, {TRAIT_Lichdom} + {TRAIT_Ascended} + {TRAIT_Incarnate} + {TRAIT_Matryoshka} + {TRAIT_Devoured} + {TRAIT_Unbroken})',
+  carryOver: false,
   resources: [
     { key: 'xp', label: 'Experience', trackTotal: true, initial: 0, step: 50, perAdvance: '0' },
   ],
@@ -59,20 +73,21 @@ export const CORE_XP_TEMPLATE = {
       kind: 'attributes',
       label: 'Attributes',
       unitLabel: 'Attribute',
-      availableWhen: '{NEXT_LEVEL} == 8',
-      budget: 'if({NEXT_LEVEL} == 8, 2, 0)',
+      availableWhen: '{NEXT_LEVEL} == 5 or {NEXT_LEVEL} == 8 or {NEXT_LEVEL} == 10',
+      budget: 'if({NEXT_LEVEL} == 5, 1, 2)',
       minDelta: 0,
       maxPerAdvance: 2,
       cost: {},
     },
     {
-      id: 'milestoneAttrs',
+      // levels 3 and 9: an attribute or an ability (one pool)
+      id: 'choiceAttrs',
       kind: 'attributes',
-      label: 'Milestone: Attribute',
+      label: 'Attribute or Ability: Attribute',
       unitLabel: 'Attribute',
-      availableWhen: '{NEXT_LEVEL} == 4 or {NEXT_LEVEL} == 7 or {NEXT_LEVEL} == 10',
+      availableWhen: '{NEXT_LEVEL} == 3 or {NEXT_LEVEL} == 9',
       budget: '1',
-      sharedPool: 'milestone',
+      sharedPool: 'attrOrAbility',
       minDelta: 0,
       maxPerAdvance: 1,
       cost: {},
@@ -82,12 +97,14 @@ export const CORE_XP_TEMPLATE = {
       kind: 'skills',
       label: 'Skills',
       unitLabel: 'Skill Point',
-      availableWhen: '',
-      budget: '18',
+      // none at 11 and 12 (a lich's or a celestial's levels: their picks only)
+      availableWhen: '{NEXT_LEVEL} <= 10',
+      // 20 at levels 2-4, 50 at 5, 30 at 6-7, 50 at 8, 40 at 9, 50 at 10
+      budget: 'if({NEXT_LEVEL} == 5 or {NEXT_LEVEL} == 8 or {NEXT_LEVEL} == 10, 50, if({NEXT_LEVEL} == 9, 40, if({NEXT_LEVEL} >= 6, 30, 20))) + 10 * {TRAIT_Quick_Study}',
       allowExisting: true,
       allowNew: true,
       minDelta: 0,
-      maxPerAdvance: 18,
+      maxPerAdvance: 99,
       levelStep: 1,
       levelMax: 99,
       newSkillCost: 1,
@@ -95,25 +112,214 @@ export const CORE_XP_TEMPLATE = {
       cost: {},
     },
     {
+      // level 4: a trait (positive only: negative traits are taken when the character is made, never on a level-up);
+      // only while a positive trait can still be taken (OPEN_POSITIVE_TRAITS -1: not known, the slot stays)
       id: 'traits',
       kind: 'traits',
       label: 'Traits',
       unitLabel: 'Trait',
-      availableWhen: '{NEXT_LEVEL} % 3 == 0',
-      budget: 'if({NEXT_LEVEL} % 3 == 0, 1, 0)',
+      availableWhen: '{NEXT_LEVEL} == 4 and {OPEN_POSITIVE_TRAITS} != 0',
+      budget: '1',
+      maxPicks: 1,
+      entryKinds: ['positive'],
+      cost: {},
+    },
+    {
+      // level 4 with no positive trait left to take (Sold Soul, or all of them taken): +1 attribute instead
+      id: 'traitAttrs',
+      kind: 'attributes',
+      label: 'No trait open: Attribute',
+      unitLabel: 'Attribute',
+      availableWhen: '{NEXT_LEVEL} == 4 and {OPEN_POSITIVE_TRAITS} == 0',
+      budget: '1',
+      minDelta: 0,
+      maxPerAdvance: 1,
+      cost: {},
+    },
+    {
+      // levels 7, 10 and 11: a trait or an ability (one pool); with no positive trait open, the ability
+      id: 'choiceTraits',
+      kind: 'traits',
+      label: 'Trait or Ability: Trait',
+      unitLabel: 'Trait',
+      availableWhen: '({NEXT_LEVEL} == 7 or {NEXT_LEVEL} == 10 or {NEXT_LEVEL} == 11) and {OPEN_POSITIVE_TRAITS} != 0',
+      budget: '1',
+      sharedPool: 'traitOrAbility',
+      maxPicks: 1,
+      entryKinds: ['positive'],
+      cost: {},
+    },
+    {
+      // Learned picked on this level-up: two abilities with it
+      id: 'learned',
+      kind: 'abilities',
+      label: 'Learned: Abilities',
+      unitLabel: 'Ability',
+      availableWhen: '{PICKED_TRAIT_Learned} > 0',
+      budget: '2 * {PICKED_TRAIT_Learned}',
+      maxPicks: 2,
+      cost: {},
+    },
+    {
+      // Archmage picked on this level-up: six abilities with it
+      id: 'archmage',
+      kind: 'abilities',
+      label: 'Archmage: Abilities',
+      unitLabel: 'Ability',
+      availableWhen: '{PICKED_TRAIT_Archmage} > 0',
+      budget: '6 * {PICKED_TRAIT_Archmage}',
+      maxPicks: 6,
+      cost: {},
+    },
+    {
+      id: 'choiceAbilities',
+      kind: 'abilities',
+      label: 'Attribute or Ability: Ability',
+      unitLabel: 'Ability',
+      availableWhen: '{NEXT_LEVEL} == 3 or {NEXT_LEVEL} == 9',
+      budget: '1',
+      sharedPool: 'attrOrAbility',
       maxPicks: 1,
       cost: {},
     },
     {
-      id: 'abilities',
+      id: 'choiceTraitAbilities',
       kind: 'abilities',
-      label: 'Milestone: Ability',
+      label: 'Trait or Ability: Ability',
       unitLabel: 'Ability',
-      availableWhen: '{NEXT_LEVEL} == 4 or {NEXT_LEVEL} == 7 or {NEXT_LEVEL} == 10',
+      availableWhen: '{NEXT_LEVEL} == 7 or {NEXT_LEVEL} == 10 or {NEXT_LEVEL} == 11',
       budget: '1',
-      sharedPool: 'milestone',
+      sharedPool: 'traitOrAbility',
       maxPicks: 1,
       cost: {},
+    },
+    {
+      // level 12 (a lich's or a celestial's last): two attributes or two abilities (one pool)
+      id: 'lvl12Attrs',
+      kind: 'attributes',
+      label: 'Attributes or Abilities: Attributes',
+      unitLabel: 'Attribute',
+      availableWhen: '{NEXT_LEVEL} == 12',
+      budget: '2',
+      sharedPool: 'attrsOrAbilities',
+      minDelta: 0,
+      maxPerAdvance: 2,
+      cost: {},
+    },
+    {
+      id: 'lvl12Abilities',
+      kind: 'abilities',
+      label: 'Attributes or Abilities: Abilities',
+      unitLabel: 'Ability',
+      availableWhen: '{NEXT_LEVEL} == 12',
+      budget: '2',
+      sharedPool: 'attrsOrAbilities',
+      maxPicks: 2,
+      cost: {},
+    },
+  ],
+  // the hidden paths past level 10 (Core traits The Ritual and Divinity, whose Combat effects send these signals):
+  // the cutscene, then the character changes for good (the sheet), and in the fight the condition (Combat's transformation)
+  milestones: [
+    {
+      signal: 'the-ritual',
+      trait: 'The Ritual',
+      cutscene: {
+        title: 'The Ritual',
+        prompt: 'Narrate, as a standalone cutscene of two to four vivid paragraphs, the moment {{name}}\'s ritual completes: the last of the ten lives ends, and {{name}}\'s own flesh is ripped apart in an excruciating, gory unmaking. What is left rises as a lich, undead and terrible, with everything {{name}} knew still in its mind. Write only the scene.',
+      },
+      changes: { race: 'Lich', level: 10, traits: { add: ['Lichdom', 'Monster'], remove: ['The Ritual'] } },
+      combat: { conditions: ['Lichdom'] },
+    },
+    {
+      signal: 'divinity',
+      trait: 'Divinity',
+      cutscene: {
+        title: 'Divinity',
+        prompt: 'Narrate, as a standalone cutscene of two to four vivid paragraphs, the moment {{name}}\'s celestial patron is won over and raises {{name}} up: holy light, a body remade, wings, a voice like a choir. {{name}} becomes a celestial, with everything {{name}} knew still in its mind. Write only the scene.',
+      },
+      changes: { race: 'Celestial', level: 10, traits: { add: ['Ascended'], remove: ['Divinity'] } },
+      combat: { conditions: ['Ascension'] },
+    },
+    {
+      signal: 'war-gods-trial',
+      trait: "War God's Trial",
+      cutscene: {
+        title: "War God's Trial",
+        prompt: 'Narrate, as a standalone cutscene of two to four vivid paragraphs, the moment {{name}} dies in battle against impossible odds, and the war god, having watched, refuses to let it end there: {{name}} rises from death as the war god incarnate, a god of battle made flesh, with everything {{name}} knew still in its mind. Write only the scene.',
+      },
+      changes: { race: 'War God Incarnate', level: 10, traits: { add: ['Incarnate'], remove: ["War God's Trial"] } },
+      combat: { conditions: ['War-god incarnation'] },
+    },
+    {
+      signal: 'express-shipping',
+      trait: 'Mail order bride!',
+      // Mail order bride! stays on the doll (its Initiative 99): delivered once, it is never delivered again
+      unless: 'Matryoshka',
+      cutscene: {
+        title: 'Mail order bride!',
+        prompt: 'Narrate, as a standalone, absurd and funny cutscene of two to four paragraphs, how {{name}} outruns an ancient dragon without a single scratch, so fast that reality files {{name}} as a parcel: {{name}} is delivered, stamped and gift-wrapped, and unboxes as a living Russian doll, lovely, hollow and weightless on its feet, with everything {{name}} knew still in its mind. Write only the scene.',
+      },
+      changes: { race: 'Russian Doll', level: 10, traits: { add: ['Matryoshka'], remove: ['Heavy-feet'] } },
+      combat: { conditions: ['Dollhood'] },
+    },
+    // The Last Supper (the ghoul's level-10 trait): a narrative milestone, reached from the story, never in a fight.
+    // Having had all four limbs, it cuts off three of its own (both legs and an arm, or an arm and both legs…) by its
+    // own hand and eats them: the Maw. Each limb is a step the story LLM reports ("self_devoured"), told about the key
+    // only while a character with The Last Supper is in the scene. A limb lost some other way (a Missing Arm / Missing
+    // Leg it didn't eat) starts the steps over: it must have had them all
+    {
+      signal: 'the-last-supper',
+      trait: 'The Last Supper',
+      // the Maw keeps The Last Supper: once devoured, never again
+      unless: 'Devoured',
+      narrative: {
+        key: 'self_devoured',
+        instruction: 'Only when {{name}}, by its own free and sane choice, cuts off one of its own limbs with its own hand and then eats it: add `"self_devoured": "arm"` or `"self_devoured": "leg"` to {{name}}\'s entry, once for that limb. Never for a limb lost any other way, and never for eating anything else.',
+        count: 3,
+        values: [
+          { value: 'arm', max: 2, intact: 'Missing Arm', changes: { traits: { add: ['Missing Arm'] } } },
+          { value: 'leg', max: 2, intact: 'Missing Leg', changes: { traits: { add: ['Missing Leg'] } } },
+        ],
+      },
+      cutscene: {
+        title: 'The Last Supper',
+        prompt: 'Narrate, as a standalone cutscene of two to four vivid, grotesque paragraphs, the moment {{name}} swallows the last of its own limbs and the endless hunger finally turns inward and remakes it: the body folds in on itself, eyes and limbs gone, until all that is left is one gigantic mouth ringed with hundreds of razor teeth, a Maw, with everything {{name}} knew still in its mind and nothing in it but hunger. Write only the scene.',
+      },
+      changes: { race: 'Maw', level: 10, traits: { add: ['Devoured', 'Monster'], remove: ['Missing Arm', 'Missing Leg'] } },
+    },
+    // the Peacekeeper (the pacifist's level-10 trait): a Golem it keeps pinned, alive, for 5 of the Golem's turns is the
+    // step of no return: it turns part golem (the Part-golem race, for good). Held on to 10 turns, it becomes a Golem;
+    // the hold lost before that (the Golem dies or breaks free) and the ascension is gone for good (Broken Vow), the
+    // Part-golem stays. Half-stone (the Part-golem race's own trait) carries the rest of the trial
+    {
+      signal: 'stone-vow',
+      trait: 'Peacekeeper',
+      // once part golem (or a golem already), never again
+      unless: ['Half-stone', 'Unbroken'],
+      cutscene: {
+        title: 'Stone Vow',
+        prompt: 'Narrate, as a standalone cutscene of two to four vivid paragraphs, the moment {{name}}, still holding the golem down without harming it, feels the stone begin to creep into its own body: grey spreading over its skin, its hands thickening into clubs of rock, its face cracking and hardening. There is no going back now, and {{name}} does not let go. Write only the scene.',
+      },
+      changes: { race: 'Part-golem' },
+      combat: { conditions: ['Part-golem'] },
+    },
+    {
+      signal: 'golemhood',
+      trait: 'Half-stone',
+      unless: 'Broken Vow',
+      cutscene: {
+        title: 'Golemhood',
+        prompt: 'Narrate, as a standalone cutscene of two to four vivid paragraphs, the moment {{name}}\'s hold on the golem finally outlasts it: the golem goes still under {{name}}\'s hands, unharmed, and the last of {{name}}\'s flesh turns to stone. {{name}} rises as a golem, a giant of living stone that never wanted to hurt anyone, with everything {{name}} knew still in its mind. Write only the scene.',
+      },
+      changes: { race: 'Golem', level: 10, traits: { add: ['Unbroken', 'Monster'] } },
+      combat: { conditions: ['Golemhood'] },
+    },
+    {
+      signal: 'stone-vow-broken',
+      trait: 'Half-stone',
+      unless: 'Broken Vow',
+      changes: { traits: { add: ['Broken Vow'] } },
     },
   ],
   trackerKeys: ['xp'],
@@ -135,6 +341,8 @@ export const CORE_POINT_BUY_TEMPLATE = {
   trackLevel: false,
   startLevel: 1,
   maxLevel: null,
+  // unspent points stay for later
+  carryOver: true,
   resources: [
     { key: 'points', label: 'Unspent Points', trackTotal: true, initial: 0, step: 1, perAdvance: '0' },
   ],
@@ -180,7 +388,7 @@ export const CORE_POINT_BUY_TEMPLATE = {
       allowNew: true,
       minDelta: 0,
       maxPerAdvance: 10,
-      // 1 point = +1 skill level; a new skill takes 1 point and starts at its baseline (Core: 20)
+      // 1 point = +1 skill level; a new skill takes 1 point and starts at its baseline (Core: 5)
       levelStep: 1,
       levelMax: 99,
       newSkillCost: 1,
@@ -195,6 +403,17 @@ export const CORE_POINT_BUY_TEMPLATE = {
       availableWhen: '',
       maxPicks: 5,
       cost: { points: 5 },
+    },
+    {
+      // Learned bought here: its two abilities are free (filled before the paid ones)
+      id: 'learned',
+      kind: 'abilities',
+      label: 'Learned: Abilities',
+      unitLabel: 'Ability',
+      availableWhen: '{PICKED_TRAIT_Learned} > 0',
+      budget: '2 * {PICKED_TRAIT_Learned}',
+      maxPicks: 2,
+      cost: {},
     },
     {
       id: 'abilities',
@@ -264,12 +483,14 @@ export function normalizeRules(raw) {
   if (typeof src.modalTitle === 'string' && src.modalTitle.trim()) out.modalTitle = src.modalTitle.trim();
 
   out.trackLevel = Boolean(src.trackLevel);
+  out.carryOver = Boolean(src.carryOver);
   const startLvl = Number(src.startLevel);
   out.startLevel = Number.isFinite(startLvl) && startLvl >= 0 ? Math.floor(startLvl) : 1;
+  // the last level: a number, or a formula of the character's variables ("10 + 2 * {TRAIT_Lichdom}"); null = none
   const maxLvl = Number(src.maxLevel);
-  out.maxLevel = src.maxLevel !== null && src.maxLevel !== '' && Number.isFinite(maxLvl) && maxLvl >= out.startLevel
-    ? Math.floor(maxLvl)
-    : null;
+  out.maxLevel = src.maxLevel !== null && src.maxLevel !== undefined && String(src.maxLevel).trim() !== '' && Number.isFinite(maxLvl)
+    ? (maxLvl >= out.startLevel ? Math.floor(maxLvl) : null)
+    : typeof src.maxLevel === 'string' && src.maxLevel.trim() ? src.maxLevel.trim() : null;
 
   const seenRes = new Set();
   for (const r of Array.isArray(src.resources) ? src.resources : []) {
@@ -341,6 +562,8 @@ export function normalizeRules(raw) {
       minDelta: Number.isFinite(minD) ? Math.floor(minD) : 0,
       maxPerAdvance: Number.isFinite(maxP) && maxP > 0 ? Math.floor(maxP) : 99,
       maxPicks: positiveIntOrNull(c.maxPicks),
+      // traits: the kinds of trait it may take (['positive'], ['negative']; [] = any)
+      entryKinds: (Array.isArray(c.entryKinds) ? c.entryKinds : []).map(x => String(x ?? '').trim().toLowerCase()).filter(x => x === 'positive' || x === 'negative'),
       useSheetSkillCosts: Boolean(c.useSheetSkillCosts),
       // skills: how many skill levels one point raises (Core d100: 1), and the highest level a skill can reach
       levelStep: Number(c.levelStep) > 0 ? Math.floor(Number(c.levelStep)) : 1,
@@ -359,8 +582,67 @@ export function normalizeRules(raw) {
     : [...seenRes, ...seenGates];
 
   out.promptInstructions = typeof src.promptInstructions === 'string' ? src.promptInstructions.trim() : '';
+  out.milestones = (Array.isArray(src.milestones) ? src.milestones : []).map(normalizeMilestone).filter(Boolean);
 
   return out;
+}
+
+/**
+ * One milestone: { signal, trait, cutscene: { title, prompt }, changes, combat: { conditions }, narrative }, or null without a signal.
+ *   signal    the signal's name (Combat Mode's effect `signal`)
+ *   trait     only for a character with this trait ('' = anyone)
+ *   unless    never for a character with this trait, or any of these traits (one the milestone gave: it happens once)
+ *   cutscene  NPC Book's playCutscene: a title, and the prompt the story LLM narrates it from ({{name}}: the character)
+ *   changes   the character sheet's applyChanges patch (race, level, traits { add, remove }…), applied at once
+ *   combat    what the fight does now: conditions (rules conditions of Combat Mode) on the character
+ *   narrative reached from the story instead of a signal (normalizeNarrative)
+ */
+function normalizeMilestone(m) {
+  if (!m || typeof m !== 'object') return null;
+  const signal = String(m.signal ?? '').trim();
+  if (!signal) return null;
+  const cs = m.cutscene && typeof m.cutscene === 'object' ? m.cutscene : null;
+  const names = (v) => (Array.isArray(v) ? v : v ? [v] : []).map(x => String(x ?? '').trim()).filter(Boolean);
+  return {
+    signal,
+    trait: String(m.trait ?? '').trim(),
+    unless: names(m.unless),
+    cutscene: cs && String(cs.prompt ?? '').trim() ? { title: String(cs.title ?? '').trim(), prompt: String(cs.prompt).trim() } : null,
+    changes: m.changes && typeof m.changes === 'object' ? structuredClone(m.changes) : null,
+    combat: { conditions: names(m.combat?.conditions) },
+    narrative: normalizeNarrative(m.narrative),
+  };
+}
+
+/**
+ * A narrative milestone's story steps, or null: the milestone is reached from the story (NPC Book's tracker), not from
+ * a fight's signal. { key, instruction, count, values: [{ value, max, intact, changes }] }
+ *   key          the tracker key the story LLM writes in the character's <npcs> entry
+ *   instruction  what the LLM is told about the key ({{name}}: the character). Told only while a character with the
+ *                milestone's trait is in the scene, and only about those characters
+ *   count        how many steps reach the milestone
+ *   values       what a step can be: a reported text that contains `value` counts as that step, at most `max` times
+ *                (0 = no limit). `changes`: the sheet's applyChanges patch for each such step (a limb gone). `intact`:
+ *                a trait the sheet must not have unless the steps of this value put it there: a sheet that has it
+ *                otherwise (the limb was lost some other way) starts the steps over
+ */
+function normalizeNarrative(n) {
+  if (!n || typeof n !== 'object') return null;
+  const key = cleanKey(n.key);
+  if (!key) return null;
+  const values = (Array.isArray(n.values) ? n.values : []).map(v => (v && typeof v === 'object' ? {
+    value: String(v.value ?? '').trim().toLowerCase(),
+    max: Number(v.max) > 0 ? Math.floor(Number(v.max)) : 0,
+    intact: String(v.intact ?? '').trim(),
+    changes: v.changes && typeof v.changes === 'object' ? structuredClone(v.changes) : null,
+  } : null)).filter(v => v && v.value);
+  if (!values.length) return null;
+  return {
+    key,
+    instruction: String(n.instruction ?? '').trim(),
+    count: Number(n.count) > 0 ? Math.floor(Number(n.count)) : 1,
+    values,
+  };
 }
 
 export function validateRules(raw) {
@@ -369,6 +651,10 @@ export function validateRules(raw) {
     return ['Ruleset must be a JSON object.'];
   }
   const r = normalizeRules(raw);
+  if (typeof r.maxLevel === 'string') {
+    const err = formulaError(r.maxLevel);
+    if (err) errors.push(`maxLevel: ${err}`);
+  }
   if (r.advanceCondition) {
     const err = formulaError(r.advanceCondition);
     if (err) errors.push(`advanceCondition: ${err}`);
