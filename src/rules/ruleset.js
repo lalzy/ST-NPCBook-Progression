@@ -170,22 +170,22 @@ export const CORE_XP_TEMPLATE = {
       cost: {},
     },
     {
-      // Learned picked on this level-up: two abilities with it
+      // Learned picked on this level-up: two spells with it
       id: 'learned',
       kind: 'abilities',
-      label: 'Learned: Abilities',
-      unitLabel: 'Ability',
+      label: 'Learned: Spells',
+      unitLabel: 'Spell',
       availableWhen: '{PICKED_TRAIT_Learned} > 0',
       budget: '2 * {PICKED_TRAIT_Learned}',
       maxPicks: 2,
       cost: {},
     },
     {
-      // Archmage picked on this level-up: six abilities with it
+      // Archmage picked on this level-up: six spells with it
       id: 'archmage',
       kind: 'abilities',
-      label: 'Archmage: Abilities',
-      unitLabel: 'Ability',
+      label: 'Archmage: Spells',
+      unitLabel: 'Spell',
       availableWhen: '{PICKED_TRAIT_Archmage} > 0',
       budget: '6 * {PICKED_TRAIT_Archmage}',
       maxPicks: 6,
@@ -313,14 +313,20 @@ export const CORE_XP_TEMPLATE = {
       trait: 'The Last Supper',
       // the Maw keeps The Last Supper: once devoured, never again
       unless: 'Devoured',
+      // the state machine: a limb counts when the reply's messages say it ate its own arm or leg ("I eat my arm") AND
+      // the story LLM's tracker reports that limb gone in the same reply. One arm and both legs, its own
       narrative: {
         key: 'self_devoured',
-        instruction: 'Only when {{name}}, by its own free and sane choice, cuts off one of its own limbs with its own hand and then eats it: add `"self_devoured": "arm"` or `"self_devoured": "leg"` to {{name}}\'s entry, once for that limb. Never for a limb lost any other way, and never for eating anything else.',
+        instruction: 'Only when {{name}}, by its own free and sane choice, cuts off one of its own limbs with its own hand and then eats it: add `"self_devoured": "arm"` or `"self_devoured": "leg"` to {{name}}\'s entry, once for that limb. Never for a limb lost any other way, and never for anyone else\'s.',
         count: 3,
         values: [
-          { value: 'arm', max: 2, intact: 'Missing Arm', changes: { traits: { add: ['Missing Arm'] } } },
+          { value: 'arm', max: 1, intact: 'Missing Arm', changes: { traits: { add: ['Missing Arm'] } } },
           { value: 'leg', max: 2, intact: 'Missing Leg', changes: { traits: { add: ['Missing Leg'] } } },
         ],
+        match: [
+          String.raw`\b(?:eat|eats|ate|eaten|eating|devour\w*|consum\w*|gnaw\w*|chew\w*|swallow\w*|gobble\w*|feast\w* on)\b[^.!?\n]{0,40}?\b(?:my(?:\s+own)?|(?:his|her|its|their)\s+own)\s+(?:(?:left|right|severed|cut-off|cut off|torn-off|bloody)\s+)*(?<value>arm|leg)s?\b`,
+        ],
+        confirm: 'both',
       },
       cutscene: {
         title: 'The Last Supper',
@@ -445,11 +451,11 @@ export const CORE_POINT_BUY_TEMPLATE = {
       cost: { points: 5 },
     },
     {
-      // Learned bought here: its two abilities are free (filled before the paid ones)
+      // Learned bought here: its two spells are free (filled before the paid ones)
       id: 'learned',
       kind: 'abilities',
-      label: 'Learned: Abilities',
-      unitLabel: 'Ability',
+      label: 'Learned: Spells',
+      unitLabel: 'Spell',
       availableWhen: '{PICKED_TRAIT_Learned} > 0',
       budget: '2 * {PICKED_TRAIT_Learned}',
       maxPicks: 2,
@@ -680,6 +686,12 @@ function normalizeMilestone(m) {
  *                (0 = no limit). `changes`: the sheet's applyChanges patch for each such step (a limb gone). `intact`:
  *                a trait the sheet must not have unless the steps of this value put it there: a sheet that has it
  *                otherwise (the limb was lost some other way) starts the steps over
+ *   match        the state machine's patterns: regular expressions (text, case ignored) run over the messages of the
+ *                reply (the player's message and the reply itself; NPC Book's onTrackerEntry `text`). A match's named
+ *                group `value` (or its first group) names the step ("I eat my arm" → arm). [] = none
+ *   confirm      how a step is counted: 'tracker' (the tracker key alone; the default without `match`), 'both' (a
+ *                pattern on the messages AND the tracker key, both naming that value in the same reply: the default
+ *                with `match`), 'either' (a pattern, else the tracker key)
  */
 function normalizeNarrative(n) {
   if (!n || typeof n !== 'object') return null;
@@ -692,11 +704,17 @@ function normalizeNarrative(n) {
     changes: v.changes && typeof v.changes === 'object' ? structuredClone(v.changes) : null,
   } : null)).filter(v => v && v.value);
   if (!values.length) return null;
+  const match = (Array.isArray(n.match) ? n.match : n.match ? [n.match] : []).map(x => String(x ?? '').trim()).filter(x => {
+    try { new RegExp(x, 'i'); return !!x; } catch { return false; }
+  });
+  const confirm = ['tracker', 'both', 'either'].includes(String(n.confirm ?? '').trim()) ? String(n.confirm).trim() : (match.length ? 'both' : 'tracker');
   return {
     key,
     instruction: String(n.instruction ?? '').trim(),
     count: Number(n.count) > 0 ? Math.floor(Number(n.count)) : 1,
     values,
+    match,
+    confirm,
   };
 }
 
@@ -704,6 +722,11 @@ export function validateRules(raw) {
   const errors = [];
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return ['Ruleset must be a JSON object.'];
+  }
+  for (const m of Array.isArray(raw.milestones) ? raw.milestones : []) {
+    for (const x of Array.isArray(m?.narrative?.match) ? m.narrative.match : m?.narrative?.match ? [m.narrative.match] : []) {
+      try { new RegExp(String(x), 'i'); } catch (e) { errors.push(`milestones ${m.signal}: narrative.match ${x}: ${e.message}`); }
+    }
   }
   const r = normalizeRules(raw);
   if (typeof r.maxLevel === 'string') {

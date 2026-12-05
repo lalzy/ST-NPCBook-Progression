@@ -113,8 +113,10 @@ A milestone with `narrative` happens in the story, never in a fight: the story L
 | `key` | The tracker key the LLM writes (`"self_devoured": "leg"`). Its value is a text or a list of texts. |
 | `instruction` | What the LLM is told about the key, one line per character (`{{name}}`: the character). |
 | `count` | How many steps reach the milestone. |
+| `match` | The state machine's patterns: regular expressions (text, case ignored) run over the reply's messages (the player's message and the reply, NPC Book's `onTrackerEntry` `text`). A match's named group `value` (or its first group) names the step: `I eat my arm` → `arm`. |
+| `confirm` | How a step counts: `tracker` (the tracker key alone; the default without `match`), `both` (a pattern on the messages **and** the tracker key name the same value in the same reply; the default with `match`), `either` (a pattern, else the tracker key). |
 | `values` | `[{ value, max, intact, changes }]`: a reported text that contains `value` is that step. `max`: at most that many of it (0 = no limit; more are ignored). `changes`: the sheet's `applyChanges` patch for each such step (a limb gone: `Missing Leg`). `intact`: a trait the sheet must not have unless a step of this value put it there; a sheet that has it otherwise (the limb was lost another way) starts the steps over, and so does the step that found it. |
 
-Core *The Last Supper* (`the-last-supper`): having had all four limbs, the ghoul cuts off three of its own and eats them (`"self_devoured": "arm"` / `"leg"`, at most two of each): it becomes the Maw.
+Core *The Last Supper* (`the-last-supper`): having had all four limbs, the ghoul eats one of its own arms and both of its own legs: it becomes the Maw. Each limb counts only when the messages say so (`I eat my arm`, `Grub devours his own left leg`: its own, eaten) **and** the tracker reports it (`"self_devoured": "arm"` / `"leg"`) in the same reply (`confirm: both`).
 
 Core *Peacekeeper* (the pacifist's path): two signal milestones from Combat Mode, checked on its hold of a Golem. `golemhood` (held 10 turns) makes it a Golem with *Unbroken* and *Monster*. `part-golem` (the hold broke at 5 to 9 turns) leaves it a Part-golem for good: the ascension is gone. The Lich and the Maw also get *Monster*.

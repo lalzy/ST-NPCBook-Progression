@@ -35,6 +35,15 @@ export function getSheetLibrary(kind) {
   return sheetApi()?.getLibrary?.(kind) ?? [];
 }
 
+/**
+ * Can a level-up ever give this library entry (Sheet API getRequirements' `earnable`)? An ability that is not a spell when
+ * the sheet's rules split spells (spellKinds) is earned, never picked. No Sheet API: true.
+ */
+export function earnableOnSheet(kind, entry) {
+  const r = sheetApi()?.getRequirements?.(kind, entry);
+  return r ? r.earnable !== false : true;
+}
+
 /** `patch`: the level-up's staged changes (draftPatch): checked as if they were on the sheet already (Sheet API v2.7). */
 export function canAcquireFromSheet(key, kind, entryOrName, vars = {}, patch = null) {
   const api = sheetApi();

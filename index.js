@@ -40,13 +40,15 @@ function buildNpcBookDefinition() {
       debugLog('tracker:fromTracker', { entry, changed, state });
       return changed ? state : defaultProgressionState(activeRules());
     },
-    onTrackerEntry({ id, kind, name, data, entry }) {
+    onTrackerEntry({ id, kind, name, data, entry, text }) {
       const rules = activeRules();
       const { state, changed } = applyTrackerAwards(data, entry, rules);
       // the story's steps of a narrative milestone (only while progression is on)
       const st = changed ? state : normalizeProgressionState(data, rules);
       const key = kind === 'user' ? 'user' : id;
-      const stepped = settings().enabled && applyNarrative(rules, st, entry, { key, who: name }, milestoneDeps());
+      // the reply's messages (NPC Book's text: the player's message and the reply) for the narrative's patterns
+      const texts = [text?.user, text?.reply].filter(x => typeof x === 'string' && x.trim());
+      const stepped = settings().enabled && applyNarrative(rules, st, entry, { key, who: name, texts }, milestoneDeps());
       debugLog('tracker:onTrackerEntry', { id, kind, entry, changed, stepped, state: st });
       return changed || stepped ? st : undefined;
     },

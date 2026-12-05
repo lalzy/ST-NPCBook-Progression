@@ -15,6 +15,7 @@ import {
 import {
   getSheetLibrary,
   canAcquireFromSheet,
+  earnableOnSheet,
   traitKindOf,
   applySheetChanges,
   openSheetCreator,
@@ -287,7 +288,8 @@ export function openAdvanceModal(charKey, onCommitted = null) {
         const kindCats = cats.filter(c => c.kind === kind);
         if (kindCats[0] !== cat) return '';
         const selected = draft[kind] || [];
-        const lib = getSheetLibrary(kind);
+        // abilities: only those a level-up can give (with the sheet's spellKinds: the spells; the rest are earned)
+        const lib = kind === 'abilities' ? getSheetLibrary(kind).filter(e => earnableOnSheet(kind, e)) : getSheetLibrary(kind);
         const query = lc(searchFilter[kind]);
         const roomOf = (c) => {
           const b = c.sharedPool ? evalRes.sharedBudgets[c.sharedPool] : evalRes.budgets[c.id];
@@ -310,7 +312,7 @@ export function openAdvanceModal(charKey, onCommitted = null) {
         const clauses = kindCats.every(c => c.entryRequires) ? kindCats.map(c => c.entryRequires) : null;
         const takeable = notPicked.filter(entry => (!kindsOk || kindsOk.includes(traitKindOf(entry))) && (!clauses || clauses.some(c => hasClause(entry.requires, c))) && canAcquireFromSheet(charKey, kind, entry, evalRes.vars, staged).allowed);
         const eligible = takeable
-          .filter(entry => !query || lc(entry.name).includes(query) || lc(entry.effect).includes(query) || lc(entry.description).includes(query))
+          .filter(entry => !query || lc(entry.name).includes(query) || lc(entry.lore).includes(query) || lc(entry.description).includes(query))
           .sort((a, b) => String(a.name).localeCompare(String(b.name)));
         const availLine = `<small class="npcb-prog-dim">${takeable.length} of ${notPicked.length} available with your traits, skills and attributes</small>`;
 
@@ -331,9 +333,8 @@ export function openAdvanceModal(charKey, onCommitted = null) {
         const listRows = eligible.map(entry => `
           <div class="npcb-prog-pick-row"${outlineOf(entry)}>
             <div>
-              <b>${esc(entry.name)}</b>
-              ${entry.effect ? `<small class="npcb-prog-dim"> — ${esc(entry.effect)}</small>` : ''}
-              ${String(entry.description || '').trim() ? `<div class="npcb-prog-desc">${esc(entry.description)}</div>` : ''}
+              <b>${esc(entry.name)}</b>${String(entry.lore || '').trim() ? `<small class="npcb-prog-dim"> | <i>${esc(entry.lore)}</i></small>` : ''}
+              ${kind === 'traits' && String(entry.description || '').trim() ? `<div class="npcb-prog-desc">${esc(entry.description)}</div>` : ''}
             </div>
             <button type="button" class="menu_button" data-act="add-pick" data-kind="${kind}" data-name="${esc(entry.name)}" ${atCap ? 'disabled' : ''}>Select</button>
           </div>

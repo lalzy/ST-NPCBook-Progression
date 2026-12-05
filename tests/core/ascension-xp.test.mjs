@@ -40,6 +40,6 @@ test('a narrative ascension (the Maw) grants it on the progression the tracker h
     traitNames: () => traits, applyChanges: (k, p) => { if (p.traits?.add) traits = [...traits, ...p.traits.add]; return { ok: true }; }, playCutscene: () => null,
     computed: () => computed(10, traits), getState: () => { throw new Error('not read: the tracker holds it'); }, setState: () => { throw new Error('not written: the tracker writes it'); },
   };
-  assert.equal(applyNarrative(r, data, { self_devoured: 'leg' }, { key: 'n1', who: 'Ash' }, deps), true);
+  assert.equal(applyNarrative(r, data, { self_devoured: 'leg' }, { key: 'n1', who: 'Ash', texts: ['Ash gnaws on his own left leg.'] }, deps), true);
   assert.equal(data.resources.xp, 10000);
 });

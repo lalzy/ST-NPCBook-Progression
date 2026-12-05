@@ -64,7 +64,9 @@ export function reachMilestone(rules, { name, key, who }, deps, state = null) {
 }
 
 // ── narrative milestones (milestones[].narrative): reached from the story, not from a fight ──
-// The story LLM reports a step in the character's <npcs> entry (the milestone's tracker key); Progression keeps the steps
+// A state machine over the story: the reply's messages are checked with the rule-set's patterns (match: "I eat my arm"),
+// and the story LLM reports a step in the character's <npcs> entry (the milestone's tracker key); `confirm` says which
+// of the two a step needs (Core: both, so neither a stray phrase nor a wrong report alone counts). Progression keeps the steps
 // in its own data for that character (state.narrative, by signal: it rolls back with swipes), applies each step's sheet
 // changes, and when enough steps are there the milestone happens (reachMilestone: the cutscene, the sheet's changes).
 // The LLM is told about the key only while a character with the milestone's trait is in the scene.
@@ -102,17 +104,50 @@ function reported(n, raw) {
 }
 
 /**
- * One tracker entry for character `key` (shown as `who`): the narrative steps it reports. `data`: Progression's state
- * for the character (normalized), changed in place. deps: as reachMilestone. Returns true when anything changed.
+ * The steps the reply's messages show (the state machine's patterns, `narrative.match`): every match of every pattern
+ * over every text, its named group `value` (or first group) as the step. `texts`: the messages' text.
  */
-export function applyNarrative(rules, data, entry, { key, who }, deps) {
+export function matchedSteps(n, texts = []) {
+  const out = [];
+  for (const src of n?.match || []) {
+    let rx;
+    try { rx = new RegExp(src, 'gi'); } catch { continue; }
+    for (const text of (texts || []).map(x => String(x ?? '')).filter(Boolean)) {
+      for (const m of text.matchAll(rx)) {
+        const said = lc(m.groups?.value ?? m[1] ?? m[0]);
+        const v = n.values.find(y => said.includes(y.value));
+        if (v) out.push(v);
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * The steps that count in one reply, by the narrative's `confirm`: 'tracker' the tracker key's, 'either' the patterns'
+ * (else the tracker key's), 'both' only those the patterns and the tracker key both name (each value as many times as
+ * both have it: "I eat my arm" with "self_devoured": "arm"; neither alone counts).
+ */
+function countedSteps(n, tracked, matched) {
+  if (n.confirm === 'either') return matched.length ? matched : tracked;
+  if (n.confirm !== 'both') return tracked;
+  const left = [...matched];
+  return tracked.filter(v => { const i = left.indexOf(v); if (i < 0) return false; left.splice(i, 1); return true; });
+}
+
+/**
+ * One tracker entry for character `key` (shown as `who`): the narrative steps it reports. `data`: Progression's state
+ * for the character (normalized), changed in place. `texts`: the reply's messages (the player's message and the reply
+ * itself), for the narrative's patterns. deps: as reachMilestone. Returns true when anything changed.
+ */
+export function applyNarrative(rules, data, entry, { key, who, texts = [] }, deps) {
   if (!entry || typeof entry !== 'object' || !key) return false;
   let changed = false;
   const lcEntry = Object.fromEntries(Object.entries(entry).map(([k, v]) => [lc(k), v]));
   for (const m of rules?.milestones || []) {
     const n = m.narrative;
     if (!n) continue;
-    const steps = reported(n, lcEntry[lc(n.key)]);
+    const steps = countedSteps(n, reported(n, lcEntry[lc(n.key)]), matchedSteps(n, texts));
     if (!steps.length) continue;
     const names0 = deps.traitNames?.(key) || [];
     if ((m.trait && !has(names0, m.trait)) || barred(m, names0)) continue;

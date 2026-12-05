@@ -13,8 +13,7 @@
 | level 9 | 40 | +1 attribute or +1 ability | 
 | level 10 | 50 | +2 attribute AND (+1 ability or +1 trait) | 
 
-**Note: Level 10 is the maximum level for players (see below for the ONLY exception). Level 10 is pinicle strenght, in playtests you are 'generally' similar in power to D&Ds 5E's level 19-20 characters which should be more than sufficient power.**
-
+**Note: Level 10 is maximum level for players (se below for the ONLY exception). At lv10 you are granted access to the Lv10 perks (may only be picked at Lv10) which will define your build.
 
 # Ascention paths:
 These are unique and allow breaching beyond the mortal limits of level 10(up to level 12!)
