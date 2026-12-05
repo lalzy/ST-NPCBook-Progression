@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CORE_XP_TEMPLATE, CORE_POINT_BUY_TEMPLATE } from '../src/rules/ruleset.js';
-import { defaultProgressionState } from '../src/engine/state.js';
-import { createDraft, evaluateDraft, buildCommitPayload, activeCategories } from '../src/engine/advance.js';
+import { CORE_XP_TEMPLATE, CORE_POINT_BUY_TEMPLATE } from '../../src/rules/ruleset.js';
+import { defaultProgressionState } from '../../src/engine/state.js';
+import { createDraft, evaluateDraft, buildCommitPayload, activeCategories } from '../../src/engine/advance.js';
 
 const atLevel = (lvl) => { const st = defaultProgressionState(CORE_XP_TEMPLATE); st.level = lvl; st.resources.xp = lvl * 1000; return st; };
 const skills20 = (d) => { d.skills.Stealth = { name: 'Stealth', isNew: false, delta: 20 }; return d; };

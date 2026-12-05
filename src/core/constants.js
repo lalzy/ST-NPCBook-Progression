@@ -1,7 +1,6 @@
 // Core constants for NPC Book - Progression.
 export const MODULE = 'NPC_Book_progression';
 export const EXT_ID = 'NPC_Book_progression';
-export const SHEET_EXT_ID = 'NPC_Book_character_sheet';
 export const TITLE = 'NPC Book - Progression';
 export const VERSION = '1.1.2';
 

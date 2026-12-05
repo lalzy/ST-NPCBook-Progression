@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CORE_XP_TEMPLATE, CORE_POINT_BUY_TEMPLATE } from '../src/rules/ruleset.js';
-import { defaultProgressionState } from '../src/engine/state.js';
-import { createDraft, evaluateDraft, buildCommitPayload, activeCategories, describeWaitingAdvancement } from '../src/engine/advance.js';
+import { CORE_XP_TEMPLATE, CORE_POINT_BUY_TEMPLATE } from '../../src/rules/ruleset.js';
+import { defaultProgressionState } from '../../src/engine/state.js';
+import { createDraft, evaluateDraft, buildCommitPayload, activeCategories, describeWaitingAdvancement } from '../../src/engine/advance.js';
 
 test('Core XP resources contain only xp, while category allowances are strictly enforced by ruleset', () => {
   let st = defaultProgressionState(CORE_XP_TEMPLATE);

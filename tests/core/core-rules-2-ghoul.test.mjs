@@ -2,9 +2,9 @@
 // off itself and ate ("self_devoured"); three of them, having had all four limbs, make it the Maw. Never in a fight.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CORE_XP_TEMPLATE, normalizeRules, validateRules } from '../src/rules/ruleset.js';
-import { normalizeProgressionState } from '../src/engine/state.js';
-import { applyNarrative, narrativeKeys, narrativeInstructions, milestoneFor } from '../src/engine/milestones.js';
+import { CORE_XP_TEMPLATE, normalizeRules, validateRules } from '../../src/rules/ruleset.js';
+import { normalizeProgressionState } from '../../src/engine/state.js';
+import { applyNarrative, narrativeKeys, narrativeInstructions, milestoneFor } from '../../src/engine/milestones.js';
 
 const rules = () => normalizeRules(CORE_XP_TEMPLATE);
 

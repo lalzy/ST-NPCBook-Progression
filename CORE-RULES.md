@@ -13,6 +13,7 @@
 | level 9 | 40 | +1 attribute or +1 ability | 
 | level 10 | 50 | +2 attribute AND (+1 ability or +1 trait) | 
 
+**Note: Level 10 is the maximum level for players (see below for the ONLY exception). Level 10 is pinicle strenght, in playtests you are 'generally' similar in power to D&Ds 5E's level 19-20 characters which should be more than sufficient power.**
 
 
 # Ascention paths:
@@ -22,12 +23,12 @@ However note that anscention isn't the "end-goal" of all adventurers and isn't i
 
 <details>
   <summary>Ascention Paths</summary>
-!>!  Lich
->! - Celestial
->! - War god incarnate
->! - Russian Doll
->! - Maw
->! - Golem
+!>!  Lich -> You have removed the shackles of the flesh.
+>! - Celestial -> You have managed to curry your patron's favor.
+>! - War god incarnate -> You have proven yourself worthy.
+>! - Russian Doll -> Never slowing down, not even for a second.
+>! - Maw -> The flesh calls to you, it must be consumed.
+>! - Golem -> Ever the stalward defender of self rigtheousness.
 </details>
   
 | level | skill-points | additional |

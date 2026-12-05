@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { evalFormula, formulaError } from '../../src/rules/formula.js';
+import { EMPTY_RULES, BLANK_TEMPLATE, CORE_XP_TEMPLATE, CORE_POINT_BUY_TEMPLATE, normalizeRules, validateRules } from '../../src/rules/ruleset.js';
+import { settings } from '../../src/core/context.js';
+import { freshContext } from '../setup-st.mjs';
+import { isDebugEnabled, debugLog, getDebugLogs, clearDebugLogs, buildDebugSnapshot } from '../../src/core/debug.js';
+
+test('evalFormula evaluates arithmetic, comparisons, functions, and braced variables', () => {
+  const vars = { LEVEL: 3, XP: 1200, UNSPENT: 5, REST_ZONE: 1 };
+  assert.equal(evalFormula('{LEVEL} * 500', vars), 1500);
+  assert.equal(evalFormula('if({XP} >= {LEVEL} * 400, 1, 0)', vars), 1);
+  assert.equal(evalFormula('floor({XP} / 500) + min(2, {UNSPENT})', vars), 4);
+  assert.equal(evalFormula('{XP} >= 1000 and {REST_ZONE} == 1', vars), 1);
+});
+
+
+test('debug tools default to off and capture structured snapshots when enabled', () => {
+  freshContext();
+  clearDebugLogs();
+  assert.equal(isDebugEnabled(), false);
+  debugLog('ignored_event', { a: 1 });
+  assert.equal(getDebugLogs().length, 0);
+
+  settings().debug = true;
+  assert.equal(isDebugEnabled(), true);
+  debugLog('captured_event', { xp: 100 });
+  assert.equal(getDebugLogs().length, 1);
+  const snap = buildDebugSnapshot({ testMarker: true });
+  assert.equal(snap.testMarker, true);
+  assert.equal(snap.recentEvents.length, 1);
+});

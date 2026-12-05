@@ -1,21 +1,10 @@
 // Clean adapter over window.NPCBookSheet (API v2) with safe fallbacks when Sheet isn't loaded.
 
-let overrideApi = null;
-
-export function setMockSheetApi(api) {
-  overrideApi = api;
-}
-
 export function sheetApi() {
-  if (overrideApi) return overrideApi;
   const api = globalThis.window?.NPCBookSheet;
   if (!api) return null; // not loaded (yet)
   if (!(Number(api.apiVersion) >= 2)) throw new Error('Progression needs the character sheet API 2 or newer.');
   return api;
-}
-
-export function isSheetApiReady() {
-  return Boolean(sheetApi());
 }
 
 export function getCharacterSheet(key) {
@@ -82,7 +71,10 @@ export function buildSheetContext(key) {
     skillPointsFor: api?.skillPointsFor || null,
     skillBaseFor: api?.skillBaseFor || null,
     openTraits: openTraits(key),
+    openAbilities: openAbilities(key),
     // a library trait's kind ('positive' | 'negative'), or '' when the library has no such trait
+    // a library entry's requirements text (a category's entryRequires), or null when the library has no such entry
+    entryRequires: (kind, name) => { const e = getSheetLibrary(kind).find(t => String(t?.name ?? '').trim().toLowerCase() === String(name ?? '').trim().toLowerCase()); return e ? String(e.requires ?? '') : null; },
     traitKind: (name) => traitKindOf(getSheetLibrary('traits').find(t => String(t?.name ?? '').trim().toLowerCase() === String(name ?? '').trim().toLowerCase())),
   };
 }
@@ -95,4 +87,10 @@ function openTraits(key) {
   if (!sheetApi()?.canAcquire) return null;
   const open = getSheetLibrary('traits').filter(t => canAcquireFromSheet(key, 'traits', t).allowed);
   return { all: open.length, positive: open.filter(t => String(t?.kind ?? '').toLowerCase() !== 'negative').length };
+}
+
+/** How many library abilities the character can take now (its requirements met), or null (no sheet). */
+function openAbilities(key) {
+  if (!sheetApi()?.canAcquire) return null;
+  return getSheetLibrary('abilities').filter(a => canAcquireFromSheet(key, 'abilities', a).allowed).length;
 }

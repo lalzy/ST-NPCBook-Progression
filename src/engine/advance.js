@@ -56,6 +56,7 @@ export function previewPostAdvancePool(rawState, rawRules, sheetComputed = null)
  *   PICKED_TRAIT_<name>   1 for each trait picked in this draft (a category the trait opens: Learned's abilities)
  *   OPEN_TRAITS           library traits the character can still take (-1: not known, no sheet)
  *   OPEN_POSITIVE_TRAITS  the same, without the negative ones (a trait whose kind is 'negative')
+ *   OPEN_ABILITIES        library abilities the character can take now (-1: not known, no sheet)
  */
 export function draftVars(draft, sheetCtx = {}) {
   const vars = {};
@@ -63,8 +64,13 @@ export function draftVars(draft, sheetCtx = {}) {
   const open = sheetCtx?.openTraits;
   vars.OPEN_TRAITS = Number.isFinite(open?.all) ? open.all : -1;
   vars.OPEN_POSITIVE_TRAITS = Number.isFinite(open?.positive) ? open.positive : -1;
+  vars.OPEN_ABILITIES = Number.isFinite(sheetCtx?.openAbilities) ? sheetCtx.openAbilities : -1;
   return vars;
 }
+
+const clauseKey = (x) => String(x ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+/** Does a requirement text (clauses split by ';') have this clause ('Level == 10'), spaces and case aside? */
+export const hasClause = (requires, clause) => !!clauseKey(clause) && String(requires ?? '').split(';').some(x => clauseKey(x) === clauseKey(clause));
 
 /** A category's pool: its sharedPool, else its own id (what carryOver banks by). */
 export const poolOf = (cat) => cat.sharedPool || cat.id;
@@ -471,6 +477,15 @@ export function evaluateDraft(rawState, draft, rawRules, sheetCtx = {}) {
     const k = sheetCtx.traitKind(name);
     if (k && !kindsOk.includes(k)) errors.push(`Trait "${name}" is ${k}: this advancement takes ${[...new Set(kindsOk)].join(' or ')} traits only.`);
   }
+  // entryRequires: when every open category of the kind asks a clause, a pick must have one of them in its requirements
+  for (const [kind, list] of [['traits', traitList], ['abilities', Array.isArray(d.abilities) ? d.abilities : []]]) {
+    const kc = cats.filter(c => c.kind === kind);
+    if (!kc.length || !kc.every(c => c.entryRequires) || !sheetCtx?.entryRequires) continue;
+    for (const name of list) {
+      const req = sheetCtx.entryRequires(kind, name);
+      if (req !== null && !kc.some(c => hasClause(req, c.entryRequires))) errors.push(`"${name}": this advancement takes only ${kind} that ask ${[...new Set(kc.map(c => c.entryRequires))].join(' or ')}.`);
+    }
+  }
   const abilityList = Array.isArray(d.abilities) ? d.abilities : [];
   picksOf('abilities', abilityList, 'Abilities');
 
@@ -551,6 +566,30 @@ export function buildCommitPayload(rawState, draft, rawRules, sheetCtx = {}) {
 
   // the level: the sheet's (it owns it), else Progression's own (no sheet)
   const fromLevel = levelOf(st, computed);
+
+  // a respec trait (rules.respecs) taken: once in a lifetime the character goes back to its first level instead (the
+  // sheet reset, this level-up's picks not applied), with the grant; after that the trait taken is its `again`
+  const lcName = (x) => String(x ?? '').trim().toLowerCase();
+  for (const rs of r.respecs || []) {
+    if (!(d.traits || []).some(n => lcName(n) === lcName(rs.trait))) continue;
+    if (st.respecsUsed.some(n => lcName(n) === lcName(rs.trait))) {
+      if (rs.again && patch.traits?.add) patch.traits.add = patch.traits.add.map(n => (lcName(n) === lcName(rs.trait) ? rs.again : n));
+      continue;
+    }
+    const vars = buildFormulaVars(st, r, computed);
+    const reset = copy(st);
+    for (const [k, f] of Object.entries(rs.grant || {})) {
+      const add = Math.max(0, Math.round(evalFormula(f, vars, 0)));
+      reset.resources[k] = (Number(reset.resources[k]) || 0) + add;
+      if (r.resources.find(x => x.key === k)?.trackTotal) reset.totals[k] = (Number(reset.totals[k]) || 0) + add;
+    }
+    reset.respecsUsed = [...reset.respecsUsed, rs.trait];
+    reset.advancements = 0;
+    reset.banked = {};
+    reset.history = [];
+    if (!computed) reset.level = r.startLevel;
+    return { ok: true, patch: { reset: true }, nextState: reset, summary: evalRes, respec: rs.trait };
+  }
   if (computed) { if (evalRes.nextLevel !== fromLevel) patch.level = evalRes.nextLevel; }
   const nextState = copy(st);
   if (!computed) nextState.level = evalRes.nextLevel;

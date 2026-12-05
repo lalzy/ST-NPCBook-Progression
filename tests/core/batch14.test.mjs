@@ -2,10 +2,10 @@
 // lich or a celestial), with the picks of levels 11 and 12.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CORE_XP_TEMPLATE, normalizeRules, validateRules } from '../src/rules/ruleset.js';
-import { defaultProgressionState, evaluateReadiness, maxLevelOf, buildFormulaVars } from '../src/engine/state.js';
-import { activeCategories, describeWaitingAdvancement } from '../src/engine/advance.js';
-import { milestoneFor, reachMilestone } from '../src/engine/milestones.js';
+import { CORE_XP_TEMPLATE, normalizeRules, validateRules } from '../../src/rules/ruleset.js';
+import { defaultProgressionState, evaluateReadiness, maxLevelOf, buildFormulaVars } from '../../src/engine/state.js';
+import { activeCategories, describeWaitingAdvancement, evaluateDraft, createDraft } from '../../src/engine/advance.js';
+import { milestoneFor, reachMilestone } from '../../src/engine/milestones.js';
 
 const computed = (level, traitNames = []) => ({ level, attrs: {}, values: {}, traitNames });
 
@@ -18,7 +18,7 @@ test('the last level: 10, and 12 with Lichdom or Ascended (a formula of the char
   assert.equal(maxLevelOf(r, buildFormulaVars(st, r, computed(10))), 10);
   assert.equal(maxLevelOf(r, buildFormulaVars(st, r, computed(10, ['Lichdom']))), 12);
   assert.equal(maxLevelOf(r, buildFormulaVars(st, r, computed(10, ['Ascended', 'Lichdom']))), 12);
-  for (const t of ['Incarnate', 'Matryoshka', 'Devoured']) assert.equal(maxLevelOf(r, buildFormulaVars(st, r, computed(10, [t]))), 12, t);
+  for (const t of ['Incarnate', 'Living Doll', 'Devoured']) assert.equal(maxLevelOf(r, buildFormulaVars(st, r, computed(10, [t]))), 12, t);
   assert.equal(evaluateReadiness(st, CORE_XP_TEMPLATE, computed(10)).atMaxLevel, true);
   assert.equal(evaluateReadiness(st, CORE_XP_TEMPLATE, computed(10, ['Lichdom'])).ready, true);
   assert.equal(evaluateReadiness(st, CORE_XP_TEMPLATE, computed(12, ['Lichdom'])).atMaxLevel, true);
@@ -38,6 +38,25 @@ test('levels 11 and 12: a trait or an ability; then two attributes or two abilit
   assert.doesNotMatch(lines, /Skill/, lines);
 });
 
+test('level 12 with no ability the character can take: two attributes or two traits (OPEN_ABILITIES 0)', () => {
+  const st = defaultProgressionState(CORE_XP_TEMPLATE);
+  st.level = 11; st.resources.xp = 99999;
+  const at12 = (vars) => activeCategories(st, CORE_XP_TEMPLATE, computed(11, ['Lichdom']), vars).map(c => c.id).sort();
+  assert.deepEqual(at12({ OPEN_ABILITIES: 0 }), ['lvl12Attrs', 'lvl12Traits']);
+  assert.deepEqual(at12({ OPEN_ABILITIES: 3 }), ['lvl12Abilities', 'lvl12Attrs']);
+  assert.deepEqual(at12({ OPEN_ABILITIES: -1 }), ['lvl12Abilities', 'lvl12Attrs'], 'not known (no sheet): the abilities stay');
+  const t = normalizeRules(CORE_XP_TEMPLATE).categories.find(c => c.id === 'lvl12Traits');
+  assert.equal(t.sharedPool, 'attrsOrAbilities', 'one pool with the attributes: two of either');
+  assert.deepEqual(t.entryKinds, ['positive']);
+  // through the sheet's context: two traits fill the level, as two attributes would
+  const ctx = { computed: computed(11, ['Lichdom']), openAbilities: 0, openTraits: { all: 5, positive: 5 } };
+  assert.equal(evaluateDraft(st, { ...createDraft(), traits: ['Alert', 'Lucky'] }, CORE_XP_TEMPLATE, ctx).valid, true);
+  assert.equal(evaluateDraft(st, { ...createDraft(), attrs: { Body: 2 } }, CORE_XP_TEMPLATE, ctx).valid, true);
+  assert.equal(evaluateDraft(st, { ...createDraft(), traits: ['Alert'] }, CORE_XP_TEMPLATE, ctx).valid, false, 'two picks');
+  st.level = 10;
+  assert.ok(!activeCategories(st, CORE_XP_TEMPLATE, computed(10, ['Lichdom']), { OPEN_ABILITIES: 0 }).some(c => c.id === 'lvl12Traits'), 'level 12 only');
+});
+
 test('milestones: the signal of a character with the trait; the cutscene, the sheet changed, the conditions for the fight', () => {
   const r = normalizeRules(CORE_XP_TEMPLATE);
   assert.equal(milestoneFor(r, 'the-ritual', ['Human']), null, 'only with The Ritual');
@@ -53,11 +72,11 @@ test('milestones: the signal of a character with the trait; the cutscene, the sh
   assert.equal(calls[0][0], 'cutscene');
   assert.match(calls[0][1].prompt, /Mara's own flesh/);
   assert.deepEqual(calls[1], ['patch', 'user', { race: 'Lich', level: 10, traits: { add: ['Lichdom', 'Monster'], remove: ['The Ritual'] } }]);
-  const d = reachMilestone(r, { name: 'divinity', key: 'n1', who: 'Ilse' }, { ...deps, traitNames: () => ['Divinity'] });
+  const d = reachMilestone(r, { name: 'divinity', key: 'n1', who: 'Ilse' }, { ...deps, traitNames: () => ['Blessed Virgin'] });
   assert.deepEqual(d, { conditions: ['Ascension'] });
   assert.deepEqual(reachMilestone(r, { name: 'war-gods-trial', key: 'u', who: 'Bo' }, { ...deps, traitNames: () => ["War God's Trial"] }), { conditions: ['War-god incarnation'] });
-  assert.deepEqual(milestoneFor(r, 'express-shipping', ['Mail order bride!']).changes.traits, { add: ['Matryoshka'], remove: ['Heavy-feet'] });
+  assert.deepEqual(milestoneFor(r, 'express-shipping', ['Mail order bride!']).changes.traits, { add: ['Living Doll'], remove: ['Heavy-feet'] });
   assert.equal(milestoneFor(r, 'express-shipping', ['Mail order bride!']).changes.race, 'Russian Doll');
-  assert.equal(milestoneFor(r, 'express-shipping', ['Mail order bride!', 'Matryoshka']), null, 'delivered once: it keeps Mail order bride!');
+  assert.equal(milestoneFor(r, 'express-shipping', ['Mail order bride!', 'Living Doll']), null, 'delivered once: it keeps Mail order bride!');
   assert.equal(reachMilestone(r, { name: 'nothing', key: 'user', who: 'x' }, deps), null);
 });

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CORE_XP_TEMPLATE } from '../src/rules/ruleset.js';
-import { defaultProgressionState, buildFormulaVars, evaluateReadiness, levelOf } from '../src/engine/state.js';
-import { createDraft, evaluateDraft, buildCommitPayload } from '../src/engine/advance.js';
+import { CORE_XP_TEMPLATE } from '../../src/rules/ruleset.js';
+import { defaultProgressionState, buildFormulaVars, evaluateReadiness, levelOf } from '../../src/engine/state.js';
+import { createDraft, evaluateDraft, buildCommitPayload } from '../../src/engine/advance.js';
 
 const lore = (n) => { const d = createDraft(); d.skills.Lore = { name: 'Lore', isNew: false, delta: n }; return d; };
 

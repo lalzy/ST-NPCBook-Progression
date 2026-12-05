@@ -60,23 +60,6 @@ export function applyTrackerAwards(rawState, entry, rawRules) {
   return { state: st, changed };
 }
 
-export function adjustResource(rawState, resourceKey, delta, rawRules) {
-  const r = normalizeRules(rawRules);
-  const st = normalizeProgressionState(rawState, r);
-  const d = Number(delta);
-  if (!Number.isFinite(d) || d === 0) return st;
-
-  const res = r.resources.find(x => x.key === resourceKey);
-  const cur = Number(st.resources[resourceKey]) || 0;
-  const next = Math.max(0, cur + d);
-  st.resources[resourceKey] = next;
-
-  if (res?.trackTotal && d > 0) {
-    st.totals[resourceKey] = (Number(st.totals[resourceKey]) || 0) + d;
-  }
-  return st;
-}
-
 export function setResourceValue(rawState, resourceKey, value, rawRules) {
   const r = normalizeRules(rawRules);
   const st = normalizeProgressionState(rawState, r);

@@ -44,6 +44,7 @@ Rulesets are edited in **Extensions → TTRPG Rules → Rules → Progression** 
 | `sharedPool` | Categories with the same pool name share one budget (e.g. "a trait or an ability"). |
 | `maxPicks` | The most entries that can be picked in one advance (`null`: no limit). |
 | `entryKinds` | `traits` only: the trait kinds it may take (`["positive"]`, `["negative"]`; `[]`: any). The window lists only those, and the advance refuses another kind. |
+| `entryRequires` | `traits` / `abilities`: a requirement clause (`"Level == 10"`); it takes only library entries whose own requirements have that clause (split by `;`, spaces and case aside). When every open category of that kind asks one, the window lists only those and the advance refuses others. `""`: any. Core: level 10's trait is a level 10 perk (`level10Traits`). |
 | `cost` | `{ resourceKey: formula }` per point or pick (point-buy rulesets). |
 | `allowedKeys` | Attributes / secondary stats only: the keys that can be raised (empty: all). |
 | `minDelta`, `maxPerAdvance` | The range of one change in one advance (per attribute, per skill). |
@@ -70,6 +71,8 @@ Traits and abilities are picked from the sheet's libraries. An entry is offered 
 
 `{OPEN_TRAITS}` and `{OPEN_POSITIVE_TRAITS}`: how many library traits the character can still take (the sheet's `canAcquire`), all of them / without the negative ones (`kind: "negative"`); `-1` when it isn't known (no sheet). Core Threshold XP closes its trait slot when `{OPEN_POSITIVE_TRAITS}` is 0 and gives +1 attribute instead (`traitAttrs`).
 
+`{OPEN_ABILITIES}`: how many library abilities the character can take now (the sheet's `canAcquire`: their requirements met); `-1` when it isn't known (no sheet). Core Threshold XP uses it at level 12: with no ability open (Core's abilities are spells, and they need magic), the two abilities become two traits (`lvl12Traits`), so the level is two attributes or two traits.
+
 Several open categories of the same kind (two of `abilities`) are one list in the window: the picks fill them in their order, each up to its budget (or `maxPicks`), and the last one takes the rest (its cost, its errors). Put a free category before a paid one so the free picks go first.
 
 ## Examples
@@ -88,6 +91,30 @@ Hidden turning points another extension signals. Combat Mode's trigger effect `s
 |---|---|
 | `signal` | The signal's name (Core: `the-ritual`, `divinity`). |
 | `trait` | Only for a character with this trait (`''` = anyone). |
+| `unless` | Never for a character with this trait, or any trait of a list (`''` / `[]` = no such limit): a trait the milestone itself gives, so it happens once (Core: *Living Doll*, *Devoured*; the Peacekeeper's: `['Unbroken', 'Part stone disfigurement']`). |
 | `cutscene` | `{ title, prompt }`: NPC Book's `playCutscene` (API 24). The story LLM narrates `prompt` (`{{name}}`: the character) on top of everything until it is closed. It is not awaited. |
 | `changes` | The character sheet's `applyChanges` patch, applied at once (`race`, `level`, `traits: { add, remove }`…). |
+| `grant` | `{ resource key: formula }`: added to the character's progression resources right after `changes` (never below 0). Formula variables: the level (`{LEVEL}`, the sheet's after the changes), the resources (`{xp}`, `{TOTAL_xp}`)… Core: each ascension grants `{LEVEL} * 1000 - {xp}`, exactly what level 11 costs. |
 | `combat` | `{ conditions }`: rules conditions of Combat Mode put on the character in the fight now (its transformation). |
+| `narrative` | Reached from the story instead of a signal (below). |
+
+## Respecs (`respecs`, `[]`)
+
+`[{ trait, again, grant }]`. A level-up that takes `trait` resets the character instead: the sheet's `applyChanges` `reset` (a fresh first level of its race, every spec gone; the other picks of that level-up are not applied), and `grant` (`{ resource key: formula }`, worked out on the level before it) is added to its progression. Once in a lifetime: the progression keeps `respecsUsed`, and a level-up that takes the trait again takes `again` in its place ('' = the trait itself) as an ordinary pick.
+
+Core: *What a horrid mess* (the level 10 fallback): `grant: { xp: "{LEVEL} * ({LEVEL} - 1) * 500" }`, the Experience levels 1 to 9 cost, so it can level up to 10 again; taken again it is *Are you... Serious?*.
+
+### Narrative milestones (`narrative`)
+
+A milestone with `narrative` happens in the story, never in a fight: the story LLM reports its steps in the character's `<npcs>` entry (NPC Book's tracker), and when enough steps are there, the milestone happens as usual (the cutscene, `changes`). Only while progression is on. Progression claims the key (`entryKeys`) and tells the LLM about it (its tracking-prompt `instructions`) **only while a character with the milestone's `trait` (and not its `unless`) is in the scene, and only about those characters**. The steps are kept in Progression's own data for the character (`narrative`, by the milestone's signal), so they roll back with swipes.
+
+| Field | Meaning |
+|---|---|
+| `key` | The tracker key the LLM writes (`"self_devoured": "leg"`). Its value is a text or a list of texts. |
+| `instruction` | What the LLM is told about the key, one line per character (`{{name}}`: the character). |
+| `count` | How many steps reach the milestone. |
+| `values` | `[{ value, max, intact, changes }]`: a reported text that contains `value` is that step. `max`: at most that many of it (0 = no limit; more are ignored). `changes`: the sheet's `applyChanges` patch for each such step (a limb gone: `Missing Leg`). `intact`: a trait the sheet must not have unless a step of this value put it there; a sheet that has it otherwise (the limb was lost another way) starts the steps over, and so does the step that found it. |
+
+Core *The Last Supper* (`the-last-supper`): having had all four limbs, the ghoul cuts off three of its own and eats them (`"self_devoured": "arm"` / `"leg"`, at most two of each): it becomes the Maw.
+
+Core *Peacekeeper* (the pacifist's path): two signal milestones from Combat Mode, checked on its hold of a Golem. `golemhood` (held 10 turns) makes it a Golem with *Unbroken* and *Monster*. `part-golem` (the hold broke at 5 to 9 turns) leaves it a Part-golem for good: the ascension is gone. The Lich and the Maw also get *Monster*.

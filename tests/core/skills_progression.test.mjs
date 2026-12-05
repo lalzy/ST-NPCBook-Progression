@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CORE_XP_TEMPLATE, CORE_POINT_BUY_TEMPLATE, normalizeRules } from '../src/rules/ruleset.js';
-import { defaultProgressionState } from '../src/engine/state.js';
-import { previewSkillLevel, createDraft, evaluateDraft, buildCommitPayload, describeWaitingAdvancement } from '../src/engine/advance.js';
+import { CORE_XP_TEMPLATE, CORE_POINT_BUY_TEMPLATE, normalizeRules } from '../../src/rules/ruleset.js';
+import { defaultProgressionState } from '../../src/engine/state.js';
+import { previewSkillLevel, createDraft, evaluateDraft, buildCommitPayload, describeWaitingAdvancement } from '../../src/engine/advance.js';
 
 test('reproduces exact debug snapshot: User at 1500 XP with Broadsword (pts: 20, level: 16) advances cleanly', () => {
   const st = {
@@ -62,7 +62,8 @@ test('Core Threshold XP, balanced around 10 levels: the level table', () => {
     choiceAbilities: [3, 9].includes(next) ? 1 : 0,
     skills: { 2: 20, 3: 20, 4: 20, 5: 50, 6: 30, 7: 30, 8: 50, 9: 40, 10: 50 }[next],
     traits: next === 4 ? 1 : 0,
-    choiceTraits: [7, 10].includes(next) ? 1 : 0,
+    choiceTraits: next === 7 ? 1 : 0,
+    level10Traits: next === 10 ? 1 : 0,
     choiceTraitAbilities: [7, 10].includes(next) ? 1 : 0,
   });
   for (let lvl = 1; lvl <= 9; lvl++) {
@@ -73,7 +74,7 @@ test('Core Threshold XP, balanced around 10 levels: the level table', () => {
     const e = expect(lvl + 1);
     for (const k of Object.keys(e)) assert.equal(res.budgets[k] ?? 0, e[k], `${lvl} -> ${lvl + 1}: ${k}`);
   }
-  assert.equal(normalizeRules(CORE_XP_TEMPLATE).maxLevel, '10 + 2 * min(1, {TRAIT_Lichdom} + {TRAIT_Ascended} + {TRAIT_Incarnate} + {TRAIT_Matryoshka} + {TRAIT_Devoured} + {TRAIT_Unbroken})', 'level 10 the last (12 for a lich or a celestial: batch14.test.mjs)');
+  assert.equal(normalizeRules(CORE_XP_TEMPLATE).maxLevel, '10 + 2 * min(1, {TRAIT_Lichdom} + {TRAIT_Ascended} + {TRAIT_Incarnate} + {TRAIT_Living_Doll} + {TRAIT_Devoured} + {TRAIT_Unbroken})', 'level 10 the last (12 for a lich or a celestial: batch14.test.mjs)');
 });
 
 test('skill points: +1 a point, a new skill costs 1 point and starts at its baseline, at most 99', () => {

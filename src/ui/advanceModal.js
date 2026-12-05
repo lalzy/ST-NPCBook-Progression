@@ -10,6 +10,7 @@ import {
   buildCommitPayload,
   previewSkillLevel,
   draftPatch,
+  hasClause,
 } from '../engine/advance.js';
 import {
   getSheetLibrary,
@@ -305,7 +306,9 @@ export function openAdvanceModal(charKey, onCommitted = null) {
         const notPicked = lib.filter(entry => !selected.some(n => lc(n) === lc(entry.name)));
         // traits: only the kinds the open categories take (entryKinds: a level-up takes positive ones only)
         const kindsOk = kind === 'traits' ? kindCats.flatMap(c => (c.entryKinds?.length ? c.entryKinds : ['positive', 'negative'])) : null;
-        const takeable = notPicked.filter(entry => (!kindsOk || kindsOk.includes(traitKindOf(entry))) && canAcquireFromSheet(charKey, kind, entry, evalRes.vars, staged).allowed);
+        // entryRequires: when every open category asks a clause (Core level 10: 'Level == 10'), only entries that have one
+        const clauses = kindCats.every(c => c.entryRequires) ? kindCats.map(c => c.entryRequires) : null;
+        const takeable = notPicked.filter(entry => (!kindsOk || kindsOk.includes(traitKindOf(entry))) && (!clauses || clauses.some(c => hasClause(entry.requires, c))) && canAcquireFromSheet(charKey, kind, entry, evalRes.vars, staged).allowed);
         const eligible = takeable
           .filter(entry => !query || lc(entry.name).includes(query) || lc(entry.effect).includes(query) || lc(entry.description).includes(query))
           .sort((a, b) => String(a.name).localeCompare(String(b.name)));
@@ -318,9 +321,11 @@ export function openAdvanceModal(charKey, onCommitted = null) {
           </span>
         `).join('');
 
-        // the sheet's outline colors: a trait green (positive) or red (negative), an ability its own color (a spell's school)
+        // the sheet's outline colors: a trait its own color (Core: the level 10 perks' purple), else green (positive) or red
+        // (negative); an ability its own color (a spell's school)
         const outlineOf = (entry) => {
-          const c = kind === 'traits' ? (entry.kind === 'negative' ? '#e53935' : '#4caf50') : String(entry.color || '').trim();
+          const own = String(entry.color || '').trim();
+          const c = kind === 'traits' && !/^#[0-9a-f]{6}$/i.test(own) ? (entry.kind === 'negative' ? '#e53935' : '#4caf50') : own;
           return /^#[0-9a-f]{6}$/i.test(c) ? ` style="border:1px solid ${c};box-shadow:0 0 4px ${c};border-radius:6px;padding:3px 6px"` : '';
         };
         const listRows = eligible.map(entry => `
@@ -529,7 +534,9 @@ export function openAdvanceModal(charKey, onCommitted = null) {
 
       refreshSceneBadges();
       closeAdvanceModal();
-      globalThis.toastr?.success?.(`${charName} advanced!`, 'Progression');
+      // a respec (rules.respecs): the character is back at its first level, every spec gone
+      if (commit.respec) globalThis.toastr?.warning?.(`${charName} took ${commit.respec}: back to level 1, every spec gone. Level up again.`, 'Progression');
+      else globalThis.toastr?.success?.(`${charName} advanced!`, 'Progression');
       if (typeof onCommitted === 'function') onCommitted();
     });
   }

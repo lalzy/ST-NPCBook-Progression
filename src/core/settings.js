@@ -37,9 +37,3 @@ export function applyActiveRules(overrideRules = null) {
   activeRulesCache = normalizeRules(overrideRules || activeRaw());
   return activeRulesCache;
 }
-
-/** Make template `id` the active one (tests; the panel does it through the shared block). */
-export function selectTemplate(id) {
-  templateStore().active = String(id);
-  return applyActiveRules();
-}

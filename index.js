@@ -58,6 +58,16 @@ const milestoneDeps = () => ({
   traitNames: (key) => getCharacterComputed(key)?.traitNames || [],
   applyChanges: (key, patch) => applySheetChanges(key, patch),
   playCutscene: (o) => globalThis.window?.NPCBook?.playCutscene?.(o),
+  // a milestone's grant (an ascension's Experience): the character's progression, read and written back
+  computed: (key) => getCharacterComputed(key),
+  getState: (key) => {
+    const npc = globalThis.window?.NPCBook;
+    return key === 'user' ? (npc?.getUser?.()?.ext?.[EXT_ID] ?? npc?.getPersonaData?.(EXT_ID)) : npc?.getInstance?.(key)?.ext?.[EXT_ID];
+  },
+  setState: (key, st) => {
+    globalThis.window?.NPCBook?.setExtData?.(key, EXT_ID, st, { scope: key === 'user' ? 'user' : 'instance' });
+    refreshSceneBadges();
+  },
 });
 
 /** The characters of the scene the next prompt describes (you and the NPCs present): [{ name, traitNames }]. */

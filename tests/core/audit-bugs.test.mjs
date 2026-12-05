@@ -1,9 +1,9 @@
 // Audited bug (changelog-2.md): levelMax caps the skill's own level, not the sheet's computed one (traits, armor).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CORE_XP_TEMPLATE } from '../src/rules/ruleset.js';
-import { defaultProgressionState } from '../src/engine/state.js';
-import { previewSkillLevel, createDraft, evaluateDraft } from '../src/engine/advance.js';
+import { CORE_XP_TEMPLATE } from '../../src/rules/ruleset.js';
+import { defaultProgressionState } from '../../src/engine/state.js';
+import { previewSkillLevel, createDraft, evaluateDraft } from '../../src/engine/advance.js';
 
 const ctxWith = (raw, computed) => ({
   sheet: { enabled: true, attrs: { Body: 5 }, skills: [{ name: 'Athletics', attr: 'Body', level: raw }] },

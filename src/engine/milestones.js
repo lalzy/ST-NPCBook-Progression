@@ -3,6 +3,9 @@
 // playCutscene, not awaited: it comes on top of whatever is open and goes away by itself), the sheet's changes at once
 // (applyChanges: the race, the level, traits), and what the fight does now (conditions on the character: Combat's
 // transformation). Only while progression is on. Nothing of it is shown before it happens (the trait is hidden).
+import { buildFormulaVars, normalizeProgressionState } from './state.js';
+import { evalFormula } from '../rules/formula.js';
+
 const lc = (s) => String(s ?? '').trim().toLowerCase();
 /** Does a character with these trait names fall under the milestone's unless (any one of its traits)? */
 const barred = (m, names) => (Array.isArray(m.unless) ? m.unless : m.unless ? [m.unless] : []).some(u => (names || []).some(n => lc(n) === lc(u)));
@@ -17,11 +20,32 @@ export function milestoneFor(rules, name, traitNames = []) {
 export const cutscenePrompt = (text, name) => String(text ?? '').replace(/\{\{\s*name\s*\}\}/gi, String(name || 'the character'));
 
 /**
- * Signal `name` for character `key` (displayed as `who`): the milestone happens. deps: { traitNames(key), applyChanges(key,
- * patch), playCutscene({ title, prompt, name }) }. Returns { conditions, text } for Combat Mode (the conditions to put on
- * now), or null when no milestone answers it.
+ * A milestone's grant ({ resource key: formula }): each formula, worked out on the character's progression after the
+ * sheet's changes ({LEVEL}, {xp}…), is added to that resource (never less than 0). `state`: the character's progression
+ * to change in place; without it, deps.getState(key) is read and deps.setState(key, state) written.
  */
-export function reachMilestone(rules, { name, key, who }, deps) {
+function grantResources(rules, m, key, deps, state) {
+  const own = !state;
+  const st = state || normalizeProgressionState(deps.getState?.(key), rules);
+  const vars = buildFormulaVars(st, rules, deps.computed?.(key) || null);
+  let any = false;
+  for (const [k, f] of Object.entries(m.grant)) {
+    const add = Math.max(0, Math.round(evalFormula(f, vars, 0)));
+    if (!add) continue;
+    st.resources[k] = (Number(st.resources[k]) || 0) + add;
+    if ((rules?.resources || []).find(r => r.key === k)?.trackTotal) st.totals[k] = (Number(st.totals[k]) || 0) + add;
+    any = true;
+  }
+  if (any && own) deps.setState?.(key, st);
+}
+
+/**
+ * Signal `name` for character `key` (displayed as `who`): the milestone happens. deps: { traitNames(key), applyChanges(key,
+ * patch), playCutscene({ title, prompt, name }), computed(key), getState(key), setState(key, state) }. `state`: the
+ * character's progression, when the caller holds it (a narrative step): the grant goes on it. Returns { conditions,
+ * text } for Combat Mode (the conditions to put on now), or null when no milestone answers it.
+ */
+export function reachMilestone(rules, { name, key, who }, deps, state = null) {
   if (!key) return null;
   const m = milestoneFor(rules, name, deps.traitNames?.(key) || []);
   if (!m) return null;
@@ -35,6 +59,7 @@ export function reachMilestone(rules, { name, key, who }, deps) {
     const r = deps.applyChanges?.(key, m.changes);
     if (r && r.ok === false) console.warn(`[Progression] milestone ${m.signal}: the sheet refused the changes`, r.error);
   }
+  if (m.grant) grantResources(rules, m, key, deps, state);
   return { conditions: [...m.combat.conditions] };
 }
 
@@ -106,7 +131,7 @@ export function applyNarrative(rules, data, entry, { key, who }, deps) {
         if (r && r.ok === false) console.warn(`[Progression] milestone ${m.signal}: the sheet refused a step's changes`, r.error);
       }
       if (done.length >= n.count) {
-        reachMilestone(rules, { name: m.signal, key, who }, deps);
+        reachMilestone(rules, { name: m.signal, key, who }, deps, data);
         done = [];
         break;
       }

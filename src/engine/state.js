@@ -40,6 +40,7 @@ export function defaultProgressionState(rawRules) {
     history: [],
     // narrative milestones (rules.milestones[].narrative): what the story has reported so far, by the milestone's signal
     narrative: {},
+    respecsUsed: [], // the respec traits already used (rules.respecs: once in a lifetime)
   };
 }
 
@@ -58,6 +59,7 @@ export function normalizeProgressionState(rawState, rawRules) {
     banked: {},
     history: Array.isArray(rawState.history) ? copy(rawState.history).slice(-50) : [],
     narrative: {},
+    respecsUsed: Array.isArray(rawState.respecsUsed) ? rawState.respecsUsed.map(x => String(x ?? '').trim()).filter(Boolean) : [],
   };
 
   if (rawState.resources && typeof rawState.resources === 'object') {
