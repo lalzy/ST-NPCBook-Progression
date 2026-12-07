@@ -9,11 +9,13 @@ import { evalFormula } from '../rules/formula.js';
 const lc = (s) => String(s ?? '').trim().toLowerCase();
 /** Does a character with these trait names fall under the milestone's unless (any one of its traits)? */
 const barred = (m, names) => (Array.isArray(m.unless) ? m.unless : m.unless ? [m.unless] : []).some(u => (names || []).some(n => lc(n) === lc(u)));
+/** Does a character match the milestone's optional race (by explicit race or by having the race's own trait)? */
+const raceMatches = (m, race, names) => !m.race || lc(race) === lc(m.race) || (names || []).some(n => lc(n) === lc(m.race));
 
 /** The milestone for signal `name` that a character with these traits reaches (has its trait, not its unless), or null. */
-export function milestoneFor(rules, name, traitNames = []) {
+export function milestoneFor(rules, name, traitNames = [], race = '') {
   const have = new Set((traitNames || []).map(lc));
-  return (rules?.milestones || []).find(m => lc(m.signal) === lc(name) && (!m.trait || have.has(lc(m.trait))) && !barred(m, traitNames)) || null;
+  return (rules?.milestones || []).find(m => lc(m.signal) === lc(name) && (!m.trait || have.has(lc(m.trait))) && raceMatches(m, race, traitNames) && !barred(m, traitNames)) || null;
 }
 
 /** A cutscene prompt with {{name}} put in. */
@@ -47,7 +49,7 @@ function grantResources(rules, m, key, deps, state) {
  */
 export function reachMilestone(rules, { name, key, who }, deps, state = null) {
   if (!key) return null;
-  const m = milestoneFor(rules, name, deps.traitNames?.(key) || []);
+  const m = milestoneFor(rules, name, deps.traitNames?.(key) || [], deps.race?.(key) || '');
   if (!m) return null;
   if (m.cutscene) {
     try {
@@ -150,7 +152,8 @@ export function applyNarrative(rules, data, entry, { key, who, texts = [] }, dep
     const steps = countedSteps(n, reported(n, lcEntry[lc(n.key)]), matchedSteps(n, texts));
     if (!steps.length) continue;
     const names0 = deps.traitNames?.(key) || [];
-    if ((m.trait && !has(names0, m.trait)) || barred(m, names0)) continue;
+    const race0 = deps.race?.(key) || '';
+    if ((m.trait && !has(names0, m.trait)) || !raceMatches(m, race0, names0) || barred(m, names0)) continue;
     data.narrative = data.narrative || {};
     let done = Array.isArray(data.narrative[m.signal]) ? [...data.narrative[m.signal]] : [];
     for (const v of steps) {

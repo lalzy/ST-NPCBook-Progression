@@ -12,7 +12,7 @@ import { renderProgressionTab } from './src/ui/sceneTab.js';
 import { observeSceneBar, refreshSceneBadges } from './src/ui/sceneBadge.js';
 import { reachMilestone, applyNarrative, narrativeKeys, narrativeInstructions } from './src/engine/milestones.js';
 import { normalizeProgressionState } from './src/engine/state.js';
-import { getCharacterComputed, applySheetChanges } from './src/bridge/sheetApi.js';
+import { getCharacterComputed, getCharacterSheet, applySheetChanges } from './src/bridge/sheetApi.js';
 
 function buildNpcBookDefinition() {
   const r = activeRules();
@@ -58,6 +58,7 @@ function buildNpcBookDefinition() {
 /** What a milestone needs from the sheet and NPC Book (the trait names, the sheet's changes, the cutscene). */
 const milestoneDeps = () => ({
   traitNames: (key) => getCharacterComputed(key)?.traitNames || [],
+  race: (key) => getCharacterSheet(key)?.race || '',
   applyChanges: (key, patch) => applySheetChanges(key, patch),
   playCutscene: (o) => globalThis.window?.NPCBook?.playCutscene?.(o),
   // a milestone's grant (an ascension's Experience): the character's progression, read and written back

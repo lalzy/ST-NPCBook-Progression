@@ -305,7 +305,11 @@ export function openAdvanceModal(charKey, onCommitted = null) {
         const kindLabel = kindCats.map(c => c.label).join(' + ');
 
         // every entry the character can take (whatever the search), then the search: all of them are listed (the list scrolls)
-        const notPicked = lib.filter(entry => !selected.some(n => lc(n) === lc(entry.name)));
+        // Lv1-9: hide Level 10 defining traits from the regular trait list (viewable in Archetypes tree instead)
+        const notPicked = lib.filter(entry =>
+          !selected.some(n => lc(n) === lc(entry.name)) &&
+          !(kind === 'traits' && evalRes.nextLevel < 10 && /\bLevel\s*==\s*10\b/i.test(String(entry.requires ?? '')))
+        );
         // traits: only the kinds the open categories take (entryKinds: a level-up takes positive ones only)
         const kindsOk = kind === 'traits' ? kindCats.flatMap(c => (c.entryKinds?.length ? c.entryKinds : ['positive', 'negative'])) : null;
         // entryRequires: when every open category asks a clause (Core level 10: 'Level == 10'), only entries that have one

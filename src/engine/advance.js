@@ -62,9 +62,27 @@ export function draftVars(draft, sheetCtx = {}) {
   const vars = {};
   for (const name of Array.isArray(draft?.traits) ? draft.traits : []) vars[`PICKED_${traitVar(name)}`] = 1;
   const open = sheetCtx?.openTraits;
-  vars.OPEN_TRAITS = Number.isFinite(open?.all) ? open.all : -1;
-  vars.OPEN_POSITIVE_TRAITS = Number.isFinite(open?.positive) ? open.positive : -1;
-  vars.OPEN_ABILITIES = Number.isFinite(sheetCtx?.openAbilities) ? sheetCtx.openAbilities : -1;
+  let openAll = Number.isFinite(open?.all) ? open.all : (Number.isFinite(sheetCtx?.computed?.openTraits) ? sheetCtx.computed.openTraits : -1);
+  let openPos = Number.isFinite(open?.positive) ? open.positive : (Number.isFinite(sheetCtx?.computed?.openPositiveTraits) ? sheetCtx.computed.openPositiveTraits : -1);
+  if (openPos < 0 && Array.isArray(sheetCtx?.traits) && typeof sheetCtx?.canAcquire === 'function') {
+    let all = 0, pos = 0;
+    for (const t of sheetCtx.traits) {
+      if (sheetCtx.canAcquire('traits', t)?.allowed) { all++; if (t.kind !== 'negative') pos++; }
+    }
+    openAll = all;
+    openPos = pos;
+  }
+  let openAb = Number.isFinite(sheetCtx?.openAbilities) ? sheetCtx.openAbilities : (Number.isFinite(sheetCtx?.computed?.openAbilities) ? sheetCtx.computed.openAbilities : -1);
+  if (openAb < 0 && Array.isArray(sheetCtx?.abilities) && typeof sheetCtx?.canAcquire === 'function') {
+    let n = 0;
+    for (const a of sheetCtx.abilities) {
+      if (sheetCtx.canAcquire('abilities', a)?.allowed) n++;
+    }
+    openAb = n;
+  }
+  vars.OPEN_TRAITS = openAll;
+  vars.OPEN_POSITIVE_TRAITS = openPos;
+  vars.OPEN_ABILITIES = openAb;
   return vars;
 }
 
@@ -590,6 +608,7 @@ export function buildCommitPayload(rawState, draft, rawRules, sheetCtx = {}) {
     if (!computed) reset.level = r.startLevel;
     return { ok: true, patch: { reset: true }, nextState: reset, summary: evalRes, respec: rs.trait };
   }
+  if (patch.attrs && Object.keys(patch.attrs).length) patch.trackEarnedAttrs = true;
   if (computed) { if (evalRes.nextLevel !== fromLevel) patch.level = evalRes.nextLevel; }
   const nextState = copy(st);
   if (!computed) nextState.level = evalRes.nextLevel;
