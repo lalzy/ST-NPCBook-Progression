@@ -4,21 +4,20 @@
 | level | skill-points | additional |
 | --- | -- | -- |
 | level 2 | 20 | N/A | 
-| level 3 | 20 | +1 attribute or +1 ability | 
+| level 3 | 20 | +1 spell or +1 trait| 
 | level 4 | 20 | +1 trait | 
-| level 5 | 50 | +1 attribute | 
+| level 5 | 50 | (+1 spell or +1 attribute) | 
 | level 6 | 30 | N/A | 
-| level 7 | 30 | +1 trait or +1 ability | 
-| level 8 | 50 | +2 attributes | 
-| level 9 | 40 | +1 attribute or +1 ability | 
-| level 10 | 50 | +2 attribute AND (+1 ability or +1 trait) | 
+| level 7 | 30 | +2 attributes | 
+| level 8 | 50 | +1 trait or +1 spell | 
+| level 9 | 40 | +1 attribute or +1 spell | 
+| level 10 | 50 | +2 attribute AND Lv10 defining trait | 
 
-**Note: Level 10 is maximum level for players (se below for the ONLY exception). At lv10 you are granted access to the Lv10 perks (may only be picked at Lv10) which will define your build.
+**Note: Level 10 is maximum level for players (see below for the ONLY exception). At lv10 you are granted access to the Lv10 perks (may only be picked at Lv10).**
 
 # Ascention paths:
 These are unique and allow breaching beyond the mortal limits of level 10(up to level 12!)
-However note that anscention isn't the "end-goal" of all adventurers and isn't intended to be something you "must" or even "should" do. An ascension is an permanent alteration of who you (the character) are and can never be taken back. Once you ascend, you will have to shed what humanity you once had.
-
+However note that anscention isn't the "end-goal" of all adventurers and isn't intended to be something you "must" or even "should" do. Below is a spoiler so be warned.
 
 <details>
   <summary>Ascention Paths</summary>
@@ -28,9 +27,11 @@ However note that anscention isn't the "end-goal" of all adventurers and isn't i
 >! - Russian Doll -> Never slowing down, not even for a second.
 >! - Maw -> The flesh calls to you, it must be consumed.
 >! - Golem -> Ever the stalward defender of self rigtheousness.
+>! - Fenrir -> All those centuries and you went to 4 legs.
+>! - Nekomata -> So overlooked you claimed the shadows as your own.
 </details>
   
 | level | skill-points | additional |
 | --- | -- | -- |
-| level 11 | N/A | +1 ability or +1 trait | 
-| level 12 | N/A | +2 ability or +2 attributes (or +2 traits for non-attribute class) | 
+| level 11 | N/A | +1 spell or +1 trait | 
+| level 12 | N/A | +2 spells (or +2 traits for non-spell casters) and +2 attributes) | 

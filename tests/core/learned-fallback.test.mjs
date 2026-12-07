@@ -39,10 +39,10 @@ test('no positive trait open: the trait slot is +1 attribute', () => {
   d.traits = ['Clumsy'];
   assert.equal(evaluateDraft(st, d, CORE_XP_TEMPLATE, ctx).valid, false, 'no negative trait forced (or allowed) instead');
   d.traits = [];
-  d.attrs = { Body: 1 };
+  d.attrs = { Vigor: 1 };
   const commit = buildCommitPayload(st, d, CORE_XP_TEMPLATE, ctx);
   assert.equal(commit.ok, true, (commit.errors || []).join('; '));
-  assert.deepEqual(commit.patch.attrs, { Body: 1 });
+  assert.deepEqual(commit.patch.attrs, { Vigor: 1 });
   // a positive trait open: the trait slot as before
   assert.deepEqual(activeCategories(st, CORE_XP_TEMPLATE, null, { OPEN_POSITIVE_TRAITS: 3 }).map(c => c.id), ['skills', 'traits']);
 });

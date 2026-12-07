@@ -51,7 +51,7 @@ test('level 12 with no ability the character can take: two attributes or two tra
   // through the sheet's context: two traits fill the level, as two attributes would
   const ctx = { computed: computed(11, ['Lichdom']), openAbilities: 0, openTraits: { all: 5, positive: 5 } };
   assert.equal(evaluateDraft(st, { ...createDraft(), traits: ['Alert', 'Lucky'] }, CORE_XP_TEMPLATE, ctx).valid, true);
-  assert.equal(evaluateDraft(st, { ...createDraft(), attrs: { Body: 2 } }, CORE_XP_TEMPLATE, ctx).valid, true);
+  assert.equal(evaluateDraft(st, { ...createDraft(), attrs: { Vigor: 2 } }, CORE_XP_TEMPLATE, ctx).valid, true);
   assert.equal(evaluateDraft(st, { ...createDraft(), traits: ['Alert'] }, CORE_XP_TEMPLATE, ctx).valid, false, 'two picks');
   st.level = 10;
   assert.ok(!activeCategories(st, CORE_XP_TEMPLATE, computed(10, ['Lichdom']), { OPEN_ABILITIES: 0 }).some(c => c.id === 'lvl12Traits'), 'level 12 only');
@@ -72,9 +72,13 @@ test('milestones: the signal of a character with the trait; the cutscene, the sh
   assert.equal(calls[0][0], 'cutscene');
   assert.match(calls[0][1].prompt, /Mara's own flesh/);
   assert.deepEqual(calls[1], ['patch', 'user', { race: 'Lich', level: 10, traits: { add: ['Lichdom', 'Monster'], remove: ['The Ritual'] } }]);
-  const d = reachMilestone(r, { name: 'divinity', key: 'n1', who: 'Ilse' }, { ...deps, traitNames: () => ['Blessed Virgin'] });
+  const d = reachMilestone(r, { name: 'celestial-calling', key: 'n1', who: 'Ilse' }, { ...deps, traitNames: () => ['Blessed Virgin'] });
   assert.deepEqual(d, { conditions: ['Ascension'] });
+  calls.length = 0;
   assert.deepEqual(reachMilestone(r, { name: 'war-gods-trial', key: 'u', who: 'Bo' }, { ...deps, traitNames: () => ["War God's Trial"] }), { conditions: ['War-god incarnation'] });
+  // the trial is the killing blow on an awesome beast: the cutscene tells that, not a death
+  assert.match(calls[0][1].prompt, /slays an awesome beast with its own hand/);
+  assert.doesNotMatch(calls[0][1].prompt, /dies in battle/);
   assert.deepEqual(milestoneFor(r, 'express-shipping', ['Mail order bride!']).changes.traits, { add: ['Living Doll'], remove: ['Heavy-feet'] });
   assert.equal(milestoneFor(r, 'express-shipping', ['Mail order bride!']).changes.race, 'Russian Doll');
   assert.equal(milestoneFor(r, 'express-shipping', ['Mail order bride!', 'Living Doll']), null, 'delivered once: it keeps Mail order bride!');

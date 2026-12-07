@@ -268,14 +268,14 @@ export const CORE_XP_TEMPLATE = {
       combat: { conditions: ['Lichdom'] },
     },
     {
-      signal: 'divinity',
-      // Blessed Virgin (hidden) carries the calling; once raised up, Divinity (Maiden Song) takes its place
+      signal: 'celestial-calling',
+      // Blessed Virgin (hidden) carries the calling; raised up, it is a Celestial (the race brings Divinity: Maiden Song)
       trait: 'Blessed Virgin',
       cutscene: {
         title: 'Divinity',
         prompt: 'Narrate, as a standalone cutscene of two to four vivid paragraphs, the moment {{name}}\'s celestial patron is won over and raises {{name}} up: holy light, a body remade, wings, a voice like a choir. {{name}} becomes a celestial, with everything {{name}} knew still in its mind. Write only the scene.',
       },
-      changes: { race: 'Celestial', level: 10, traits: { add: ['Ascended', 'Divinity'], remove: ['Blessed Virgin'] } },
+      changes: { race: 'Celestial', level: 10, traits: { add: ['Ascended'], remove: ['Blessed Virgin'] } },
       grant: { xp: ASCENSION_XP },
       combat: { conditions: ['Ascension'] },
     },
@@ -284,7 +284,7 @@ export const CORE_XP_TEMPLATE = {
       trait: "War God's Trial",
       cutscene: {
         title: "War God's Trial",
-        prompt: 'Narrate, as a standalone cutscene of two to four vivid paragraphs, the moment {{name}} dies in battle against impossible odds, and the war god, having watched, refuses to let it end there: {{name}} rises from death as the war god incarnate, a god of battle made flesh, with everything {{name}} knew still in its mind. Write only the scene.',
+        prompt: 'Narrate, as a standalone cutscene of two to four vivid paragraphs, the moment {{name}} slays an awesome beast with its own hand, and the war god, having judged {{name}} worthy, claims it: {{name}} becomes the war god incarnate, a god of battle made flesh, with everything {{name}} knew still in its mind. Write only the scene.',
       },
       changes: { race: 'War God Incarnate', level: 10, traits: { add: ['Incarnate'], remove: ["War God's Trial"] } },
       grant: { xp: ASCENSION_XP },
@@ -297,7 +297,7 @@ export const CORE_XP_TEMPLATE = {
       unless: 'Living Doll',
       cutscene: {
         title: 'Mail order bride!',
-        prompt: 'Narrate, as a standalone, absurd and funny cutscene of two to four paragraphs, how {{name}} outruns an ancient dragon without a single scratch, so fast that reality files {{name}} as a parcel: {{name}} is delivered, stamped and gift-wrapped, and unboxes as a living Russian doll, lovely, hollow and weightless on its feet, with everything {{name}} knew still in its mind. Write only the scene.',
+        prompt: 'Narrate, as a standalone, absurd and funny cutscene of two to four paragraphs, how {{name}} flees alone, leaving the whole party behind mid-fight, so fast and so free that reality files {{name}} as a parcel: {{name}} is delivered, stamped and gift-wrapped, and unboxes as a living Russian doll, lovely, hollow and weightless on its feet, with everything {{name}} knew still in its mind. Write only the scene.',
       },
       changes: { race: 'Russian Doll', level: 10, traits: { add: ['Living Doll'], remove: ['Heavy-feet'] } },
       grant: { xp: ASCENSION_XP },
@@ -346,7 +346,7 @@ export const CORE_XP_TEMPLATE = {
         title: 'Golemhood',
         prompt: 'Narrate, as a standalone cutscene of two to four vivid paragraphs, the moment {{name}}\'s hold on the golem finally outlasts it: the golem goes still under {{name}}\'s hands, unharmed, and stone creeps through {{name}}\'s own body until no flesh is left. {{name}} rises as a golem, a giant of living stone that never wanted to hurt anyone, with everything {{name}} knew still in its mind. Write only the scene.',
       },
-      changes: { race: 'Golem', level: 10, traits: { add: ['Unbroken', 'Monster'] } },
+      changes: { race: 'Golem', level: 10, traits: { add: ['Unbroken', 'Monster', 'Mana-drained'], remove: ['Pacifist'] } },
       grant: { xp: ASCENSION_XP },
       combat: { conditions: ['Golemhood'] },
     },

@@ -89,7 +89,7 @@ Hidden turning points another extension signals. Combat Mode's trigger effect `s
 
 | Field | Meaning |
 |---|---|
-| `signal` | The signal's name (Core: `the-ritual`, `divinity`). |
+| `signal` | The signal's name (Core: `the-ritual`, `celestial-calling`). |
 | `trait` | Only for a character with this trait (`''` = anyone). |
 | `unless` | Never for a character with this trait, or any trait of a list (`''` / `[]` = no such limit): a trait the milestone itself gives, so it happens once (Core: *Living Doll*, *Devoured*; the Peacekeeper's: `['Unbroken', 'Part stone disfigurement']`). |
 | `cutscene` | `{ title, prompt }`: NPC Book's `playCutscene` (API 24). The story LLM narrates `prompt` (`{{name}}`: the character) on top of everything until it is closed. It is not awaited. |

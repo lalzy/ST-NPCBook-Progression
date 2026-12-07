@@ -8,7 +8,7 @@ import { defaultProgressionState, normalizeProgressionState } from '../../src/en
 import { buildCommitPayload, createDraft } from '../../src/engine/advance.js';
 
 const MESS = 'What a horrid mess';
-const draft = (traits) => ({ ...createDraft(), traits, skills: { Blades: { delta: 50 } }, attrs: { Body: 2 } });
+const draft = (traits) => ({ ...createDraft(), traits, skills: { Blades: { delta: 50 } }, attrs: { Vigor: 2 } });
 const ctx = (level) => ({ computed: { level, attrs: {}, values: {}, traitNames: [] }, entryRequires: () => 'Level == 10; no other: Level == 10', traitKind: () => 'positive' });
 
 test('What a horrid mess, the first time: reset to level 1, the Experience of levels 1 to 9 back, the picks not applied', () => {

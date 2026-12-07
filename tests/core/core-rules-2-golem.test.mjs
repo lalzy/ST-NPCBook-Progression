@@ -60,3 +60,9 @@ test('Monster comes with every monstrous ascension: the Lich, the Maw and the Go
   assert.ok(milestoneFor(r, 'golemhood', ['Peacekeeper']));
   assert.equal(milestoneFor(r, 'golemhood', ['Pacifist']), null, 'needs Peacekeeper');
 });
+
+test('the Golem can fight: its ascension takes Pacifist away and gives Mana-drained (no magic)', () => {
+  const t = rules().milestones.find(m => m.signal === 'golemhood').changes.traits;
+  assert.ok(t.remove.includes('Pacifist'));
+  assert.ok(t.add.includes('Mana-drained'));
+});

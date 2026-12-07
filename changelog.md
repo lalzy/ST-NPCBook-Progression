@@ -4,6 +4,8 @@
 - Ruleset changes. Systems that allow partial level up allocation (FAllout for example) can now do so, systems that do not allow it (D&D, our core rules) do not allow level up unless all level-up resources are spent.
 - Core rule balance fixes
 - Changed how Traits are displayed
+- Spells and (Innate) abilities are separate
+- Changed the name of the 3 stats. Current names made people treat personality or mind as a dump-stat on builds that traditionally doesn't need it. Fact of the matter is, all 3 stats are usefull for any and all builds for different reasons (i.e; personality directly affects charm/fear defenses).
 
 # 0.8.2
 - Added changelog.md

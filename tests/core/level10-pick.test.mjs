@@ -6,7 +6,7 @@ import { CORE_XP_TEMPLATE, normalizeRules } from '../../src/rules/ruleset.js';
 import { defaultProgressionState } from '../../src/engine/state.js';
 import { evaluateDraft, createDraft, hasClause } from '../../src/engine/advance.js';
 
-const LIB = { 'Signature School (Fire)': 'Level == 10; trait: Magic Capacity; skill: Fire Magic', 'Iron Will': 'Personality >= 8', Archmage: 'Mind >= 12; Level == 10; 3 of: x' };
+const LIB = { 'Signature School (Fire)': 'Level == 10; trait: Magic Capacity; skill: Fire Magic', 'Iron Will': 'Guile >= 8', Archmage: 'Acuity >= 12; Level == 10; 3 of: x' };
 const sheetCtx = { entryRequires: (kind, name) => (kind === 'traits' && name in LIB ? LIB[name] : null), traitKind: () => 'positive' };
 const at = (lvl, traits) => {
   const st = defaultProgressionState(CORE_XP_TEMPLATE);
@@ -16,7 +16,7 @@ const at = (lvl, traits) => {
 };
 
 test('hasClause: a clause of a requirement text, spaces and case aside', () => {
-  assert.equal(hasClause('Mind >= 12; Level == 10; 3 of: x', 'Level == 10'), true);
+  assert.equal(hasClause('Acuity >= 12; Level == 10; 3 of: x', 'Level == 10'), true);
   assert.equal(hasClause('level==10', 'Level == 10'), false, 'its spaces count as one, not none');
   assert.equal(hasClause('LEVEL  ==  10', 'Level == 10'), true);
   assert.equal(hasClause('Level == 11', 'Level == 10'), false);

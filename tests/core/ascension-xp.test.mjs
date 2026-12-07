@@ -10,8 +10,8 @@ const computed = (level, traitNames = []) => ({ level, attrs: {}, values: {}, tr
 
 test('every ascension grants exactly the Experience level 11 costs; the Part-golem none', () => {
   const r = normalizeRules(CORE_XP_TEMPLATE);
-  const asc = { 'the-ritual': 'The Ritual', divinity: 'Blessed Virgin', 'war-gods-trial': "War God's Trial", 'express-shipping': 'Mail order bride!', golemhood: 'Peacekeeper' };
-  const after = { 'the-ritual': 'Lichdom', divinity: 'Ascended', 'war-gods-trial': 'Incarnate', 'express-shipping': 'Living Doll', golemhood: 'Unbroken' };
+  const asc = { 'the-ritual': 'The Ritual', 'celestial-calling': 'Blessed Virgin', 'war-gods-trial': "War God's Trial", 'express-shipping': 'Mail order bride!', golemhood: 'Peacekeeper' };
+  const after = { 'the-ritual': 'Lichdom', 'celestial-calling': 'Ascended', 'war-gods-trial': 'Incarnate', 'express-shipping': 'Living Doll', golemhood: 'Unbroken' };
   for (const [signal, trait] of Object.entries(asc)) {
     for (const had of [0, 3250, 12000]) {
       let saved = null;

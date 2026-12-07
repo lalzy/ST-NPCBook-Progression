@@ -45,7 +45,7 @@ test('Core XP: nothing carries over: every skill point must be spent; spending f
   for (const [n, ok] of [[49, false], [50, true], [51, false]]) {
     const d = createDraft();
     d.skills.Lore = { name: 'Lore', isNew: false, delta: n };
-    d.attrs = { Body: 1 };
+    d.attrs = { Vigor: 1 };
     assert.equal(evaluateDraft(st, d, CORE_XP_TEMPLATE).valid, ok, `${n} points at level 5`);
   }
   assert.equal(CORE_XP_TEMPLATE.carryOver, false);
@@ -80,8 +80,8 @@ test('Core Point-Buy: attributes 10, secondary 2, skills 1, traits 5, abilities 
   const st = defaultProgressionState(CORE_POINT_BUY_TEMPLATE);
   st.resources.points = 100;
   const cost = (fill) => { const d = createDraft(); fill(d); const ev = evaluateDraft(st, d, CORE_POINT_BUY_TEMPLATE); assert.equal(ev.valid, true, ev.errors.join('; ')); return ev.spent.points; };
-  assert.equal(cost(d => { d.attrs = { Body: 1 }; }), 10);
-  assert.equal(cost(d => { d.attrs = { Body: 2 }; }), 20);
+  assert.equal(cost(d => { d.attrs = { Vigor: 1 }; }), 10);
+  assert.equal(cost(d => { d.attrs = { Vigor: 2 }; }), 20);
   assert.equal(cost(d => { d.traits = ['Alert']; }), 5);
   assert.equal(cost(d => { d.abilities = ['Heal']; }), 5);
   assert.equal(cost(d => { d.skills.Lore = { name: 'Lore', isNew: false, delta: 3 }; }), 3);
@@ -98,12 +98,12 @@ test('Core Point-Buy: needs points and the rest zone; what is not spent carries 
   st = applyTrackerAwards(st, { rest_zone: true }, CORE_POINT_BUY_TEMPLATE).state;
   assert.equal(evaluateReadiness(st, CORE_POINT_BUY_TEMPLATE).ready, true);
   const d = createDraft();
-  d.attrs = { Mind: 1 };
+  d.attrs = { Acuity: 1 };
   const c = buildCommitPayload(st, d, CORE_POINT_BUY_TEMPLATE);
   assert.equal(c.ok, true, (c.errors || []).join('; '));
   assert.equal(c.nextState.resources.points, 2, '12 − 10');
   assert.equal(CORE_POINT_BUY_TEMPLATE.carryOver, true);
   const over = createDraft();
-  over.attrs = { Mind: 2 };
+  over.attrs = { Acuity: 2 };
   assert.equal(evaluateDraft(st, over, CORE_POINT_BUY_TEMPLATE).valid, false, '20 points with 12');
 });

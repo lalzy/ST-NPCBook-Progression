@@ -14,7 +14,7 @@ test('the level is the sheet\'s: read from the computed sheet, raised there by t
   assert.equal(buildFormulaVars(st, CORE_XP_TEMPLATE, computed).Level, 4);
   assert.equal(evaluateReadiness(st, CORE_XP_TEMPLATE, computed).ready, true, '4000 XP reaches level 5');
   const d = lore(50);
-  d.attrs.Body = 1;
+  d.attrs.Vigor = 1;
   const c = buildCommitPayload(st, d, CORE_XP_TEMPLATE, { computed });
   assert.equal(c.ok, true, (c.errors || []).join('; '));
   assert.equal(c.patch.level, 5);
@@ -37,7 +37,7 @@ test('Archmage picked on a level-up opens six abilities', () => {
   st.resources.xp = 9000;
   const computed = { level: 9, traitNames: [] };
   const d = lore(50);
-  d.attrs.Mind = 2;
+  d.attrs.Acuity = 2;
   d.traits = ['Archmage'];
   const res = evaluateDraft(st, d, CORE_XP_TEMPLATE, { computed });
   assert.equal(res.budgets.archmage, 6);

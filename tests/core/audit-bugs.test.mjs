@@ -6,9 +6,9 @@ import { defaultProgressionState } from '../../src/engine/state.js';
 import { previewSkillLevel, createDraft, evaluateDraft } from '../../src/engine/advance.js';
 
 const ctxWith = (raw, computed) => ({
-  sheet: { enabled: true, attrs: { Body: 5 }, skills: [{ name: 'Athletics', attr: 'Body', level: raw }] },
-  computed: { attrs: { Body: 5 }, attrVal: { Body: 5 }, skills: [{ name: 'Athletics', attr: 'Body', level: computed }] },
-  sheetRules: { skillAttrs: ['Body'], skillsUsePoints: false, skillDifficulties: [], skillCosts: [] },
+  sheet: { enabled: true, attrs: { Vigor: 5 }, skills: [{ name: 'Athletics', attr: 'Vigor', level: raw }] },
+  computed: { attrs: { Vigor: 5 }, attrVal: { Vigor: 5 }, skills: [{ name: 'Athletics', attr: 'Vigor', level: computed }] },
+  sheetRules: { skillAttrs: ['Vigor'], skillsUsePoints: false, skillDifficulties: [], skillCosts: [] },
   skillBaseFor: (attr, attrs) => Number(attrs[attr]) * 5,
 });
 
