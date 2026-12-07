@@ -308,6 +308,7 @@ export function openAdvanceModal(charKey, onCommitted = null) {
         // Lv1-9: hide Level 10 defining traits from the regular trait list (viewable in Archetypes tree instead)
         const notPicked = lib.filter(entry =>
           !selected.some(n => lc(n) === lc(entry.name)) &&
+          !(entry.requiresExtension && !(entry.requiresExtension === 'NPCBookShopsAndQuests' ? (window.NPCBookShopsAndQuests || window.NPCBookShops) : window[entry.requiresExtension])) &&
           !(kind === 'traits' && evalRes.nextLevel < 10 && /\bLevel\s*==\s*10\b/i.test(String(entry.requires ?? '')))
         );
         // traits: only the kinds the open categories take (entryKinds: a level-up takes positive ones only)

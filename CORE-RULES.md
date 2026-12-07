@@ -9,8 +9,8 @@
 | level 5 | 50 | (+1 spell or +1 attribute) | 
 | level 6 | 30 | N/A | 
 | level 7 | 30 | +2 attributes | 
-| level 8 | 50 | +1 attribute or +1 spell | 
-| level 9 | 40 | +1 trait or +1 spell | 
+| level 8 | 50 | +1 trait or +1 spell | 
+| level 9 | 40 | +1 attribute or +1 spell | 
 | level 10 | 50 | +2 attribute AND Lv10 defining trait | 
 
 **Note: Level 10 is maximum level for players (see below for the ONLY exception). At lv10 you are granted access to the Lv10 perks (may only be picked at Lv10).**
