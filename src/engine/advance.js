@@ -606,7 +606,9 @@ export function buildCommitPayload(rawState, draft, rawRules, sheetCtx = {}) {
     reset.banked = {};
     reset.history = [];
     if (!computed) reset.level = r.startLevel;
-    return { ok: true, patch: { reset: true }, nextState: reset, summary: evalRes, respec: rs.trait };
+    const undoHistory = (st.history || []).filter(h => h && h.patch && !h.patch.reset).map(h => copy(h));
+    const resetPatch = undoHistory.length ? { reset: true, undoHistory } : { reset: true };
+    return { ok: true, patch: resetPatch, nextState: reset, summary: evalRes, respec: rs.trait };
   }
   if (patch.attrs && Object.keys(patch.attrs).length) patch.trackEarnedAttrs = true;
   if (computed) { if (evalRes.nextLevel !== fromLevel) patch.level = evalRes.nextLevel; }

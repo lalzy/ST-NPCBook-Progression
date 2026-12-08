@@ -121,7 +121,7 @@ export const CORE_CATEGORIES = [
       kind: 'abilities',
       label: 'Attribute or Spell: Spell',
       unitLabel: 'Spell',
-      availableWhen: '{NEXT_LEVEL} == 5 or {NEXT_LEVEL} == 8',
+      availableWhen: '({NEXT_LEVEL} == 5 or {NEXT_LEVEL} == 8) and {OPEN_ABILITIES} != 0',
       budget: '1',
       sharedPool: 'attrOrAbility',
       maxPicks: 1,
@@ -132,22 +132,34 @@ export const CORE_CATEGORIES = [
       kind: 'abilities',
       label: 'Trait or Spell: Spell',
       unitLabel: 'Spell',
-      availableWhen: '{NEXT_LEVEL} == 3 or {NEXT_LEVEL} == 9 or {NEXT_LEVEL} == 11',
+      availableWhen: '({NEXT_LEVEL} == 3 or {NEXT_LEVEL} == 9 or {NEXT_LEVEL} == 11) and {OPEN_ABILITIES} != 0',
       budget: '1',
       sharedPool: 'traitOrAbility',
       maxPicks: 1,
       cost: {},
     },
     {
-      // level 12 (ascended): +2 attributes (independent) AND (+2 spells OR +2 traits for non-casters)
+      // levels 3, 9 and 11 with neither a positive trait nor a spell open: +1 attribute fallback
+      id: 'choiceTraitFallbackAttrs',
+      kind: 'attributes',
+      label: 'No trait or spell open: Attribute',
+      unitLabel: 'Attribute',
+      availableWhen: '({NEXT_LEVEL} == 3 or {NEXT_LEVEL} == 9 or {NEXT_LEVEL} == 11) and {OPEN_POSITIVE_TRAITS} == 0 and {OPEN_ABILITIES} == 0',
+      budget: '1',
+      minDelta: 0,
+      maxPerAdvance: 1,
+      cost: {},
+    },
+    {
+      // level 12 (ascended): +2 attributes (independent) AND (+2 spells OR +2 traits for non-casters; +2 more attributes if neither is open)
       id: 'lvl12Attrs',
       kind: 'attributes',
       label: 'Ascended Attributes',
       unitLabel: 'Attribute',
       availableWhen: '{NEXT_LEVEL} == 12',
-      budget: '2',
+      budget: 'if({OPEN_ABILITIES} == 0 and {OPEN_POSITIVE_TRAITS} == 0, 4, 2)',
       minDelta: 0,
-      maxPerAdvance: 2,
+      maxPerAdvance: 4,
       cost: {},
     },
     {
@@ -162,12 +174,12 @@ export const CORE_CATEGORIES = [
       cost: {},
     },
     {
-      // level 12 with no ability the character can take (non-casters): +2 traits instead of +2 spells
+      // level 12 with no ability the character can take (non-casters): +2 traits instead of +2 spells (only while a positive trait is open)
       id: 'lvl12Traits',
       kind: 'traits',
       label: 'Ascended Traits',
       unitLabel: 'Trait',
-      availableWhen: '{NEXT_LEVEL} == 12 and {OPEN_ABILITIES} == 0',
+      availableWhen: '{NEXT_LEVEL} == 12 and {OPEN_ABILITIES} == 0 and {OPEN_POSITIVE_TRAITS} != 0',
       budget: '2',
       sharedPool: 'lvl12SpellsOrTraits',
       maxPicks: 2,

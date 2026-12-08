@@ -98,8 +98,8 @@ function openTraits(key) {
   return { all: open.length, positive: open.filter(t => String(t?.kind ?? '').toLowerCase() !== 'negative').length };
 }
 
-/** How many library abilities the character can take now (its requirements met), or null (no sheet). */
+/** How many earnable library abilities (spells) the character can take now (its requirements met), or null (no sheet). */
 function openAbilities(key) {
   if (!sheetApi()?.canAcquire) return null;
-  return getSheetLibrary('abilities').filter(a => canAcquireFromSheet(key, 'abilities', a).allowed).length;
+  return getSheetLibrary('abilities').filter(a => earnableOnSheet('abilities', a) && canAcquireFromSheet(key, 'abilities', a).allowed).length;
 }
