@@ -74,8 +74,8 @@ test('New Lv2-Lv10 progression table matches exact SP and bonus picks', () => {
         5: { sp: 50, attrs: 0, choiceTraitSpell: 0, traitOnly: 0, choiceAttrSpell: 1, lv10Trait: 0 },
         6: { sp: 30, attrs: 0, choiceTraitSpell: 0, traitOnly: 0, choiceAttrSpell: 0, lv10Trait: 0 },
         7: { sp: 30, attrs: 2, choiceTraitSpell: 0, traitOnly: 0, choiceAttrSpell: 0, lv10Trait: 0 },
-        8: { sp: 50, attrs: 0, choiceTraitSpell: 0, traitOnly: 0, choiceAttrSpell: 1, lv10Trait: 0 },
-        9: { sp: 40, attrs: 0, choiceTraitSpell: 1, traitOnly: 0, choiceAttrSpell: 0, lv10Trait: 0 },
+        8: { sp: 50, attrs: 0, choiceTraitSpell: 1, traitOnly: 0, choiceAttrSpell: 0, lv10Trait: 0 },
+        9: { sp: 40, attrs: 0, choiceTraitSpell: 0, traitOnly: 0, choiceAttrSpell: 1, lv10Trait: 0 },
         10: { sp: 50, attrs: 2, choiceTraitSpell: 0, traitOnly: 0, choiceAttrSpell: 0, lv10Trait: 1 },
     };
 

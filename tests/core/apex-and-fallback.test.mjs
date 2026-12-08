@@ -12,8 +12,8 @@ function stateAtLevel(level) {
   return st;
 }
 
-test('Level-up fallback: Lv3, Lv9, Lv11 fall back to +1 Attribute when no traits AND no spells are eligible', () => {
-  for (const fromLvl of [2, 8, 10]) {
+test('Level-up fallback: Lv3, Lv8, Lv11 fall back to +1 Attribute when no traits AND no spells are eligible', () => {
+  for (const fromLvl of [2, 7, 10]) {
     const st = stateAtLevel(fromLvl);
     const sheetCtx = {
       computed: { level: fromLvl, attrs: { Vigor: 5, Acuity: 5, Guile: 5 }, traitNames: fromLvl >= 10 ? ['Ascended'] : [] },
@@ -38,8 +38,8 @@ test('Level-up fallback: Lv3, Lv9, Lv11 fall back to +1 Attribute when no traits
   }
 });
 
-test('Level-up fallback: Lv5 and Lv8 hide empty Spell option when 0 spells are eligible, leaving Attribute open', () => {
-  for (const fromLvl of [4, 7]) {
+test('Level-up fallback: Lv5 and Lv9 hide empty Spell option when 0 spells are eligible, leaving Attribute open', () => {
+  for (const fromLvl of [4, 8]) {
     const st = stateAtLevel(fromLvl);
     const sheetCtx = {
       computed: { level: fromLvl, attrs: { Vigor: 5, Acuity: 5, Guile: 5 }, traitNames: [] },

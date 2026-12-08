@@ -58,17 +58,17 @@ test('Core XP: Quick Study adds 10 skill points at every level-up', () => {
   assert.ok(lines.includes('+40 Skill Points'), lines.join(' | '));
 });
 
-test('Core XP: the waiting advance says what each level gives: the CORE-RULES.md level table, levels 2-10', () => {
+test('Core XP: the waiting advance says what each level gives: the Lv2-Lv10 table (engine/spec-updates), levels 2-10', () => {
   const table = {
     2: ['+20 Skill Points'],
-    3: ['+1 Attribute or Ability', '+20 Skill Points'],
+    3: ['+20 Skill Points', '+1 Trait or Spell'],
     4: ['+20 Skill Points', '+1 Trait'],
-    5: ['+1 Attribute', '+50 Skill Points'],
+    5: ['+1 Attribute or Spell', '+50 Skill Points'],
     6: ['+30 Skill Points'],
-    7: ['+30 Skill Points', '+1 Trait or Ability'],
-    8: ['+2 Attributes', '+50 Skill Points'],
-    9: ['+1 Attribute or Ability', '+40 Skill Points'],
-    10: ['+2 Attributes', '+50 Skill Points', '+1 Trait or Ability'],
+    7: ['+2 Attributes', '+30 Skill Points'],
+    8: ['+50 Skill Points', '+1 Trait or Spell'],
+    9: ['+1 Attribute or Spell', '+40 Skill Points'],
+    10: ['+2 Attributes', '+50 Skill Points', '+1 Trait'],
   };
   for (const [next, lines] of Object.entries(table)) {
     const from = Number(next) - 1;

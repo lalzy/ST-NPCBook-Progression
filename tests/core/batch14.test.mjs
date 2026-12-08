@@ -38,23 +38,26 @@ test('levels 11 and 12: a trait or an ability; then two attributes or two abilit
   assert.doesNotMatch(lines, /Skill/, lines);
 });
 
-test('level 12 with no ability the character can take: two attributes or two traits (OPEN_ABILITIES 0)', () => {
+test('level 12 with no ability the character can take: two traits instead of two spells, and two attributes (CORE-RULES.md)', () => {
   const st = defaultProgressionState(CORE_XP_TEMPLATE);
   st.level = 11; st.resources.xp = 99999;
   const at12 = (vars) => activeCategories(st, CORE_XP_TEMPLATE, computed(11, ['Lichdom']), vars).map(c => c.id).sort();
-  assert.deepEqual(at12({ OPEN_ABILITIES: 0 }), ['lvl12Attrs', 'lvl12Traits']);
+  assert.deepEqual(at12({ OPEN_ABILITIES: 0, OPEN_POSITIVE_TRAITS: 5 }), ['lvl12Attrs', 'lvl12Traits']);
+  assert.deepEqual(at12({ OPEN_ABILITIES: 0, OPEN_POSITIVE_TRAITS: 0 }), ['lvl12Attrs'], 'neither open: two more attributes instead');
   assert.deepEqual(at12({ OPEN_ABILITIES: 3 }), ['lvl12Abilities', 'lvl12Attrs']);
   assert.deepEqual(at12({ OPEN_ABILITIES: -1 }), ['lvl12Abilities', 'lvl12Attrs'], 'not known (no sheet): the abilities stay');
   const t = normalizeRules(CORE_XP_TEMPLATE).categories.find(c => c.id === 'lvl12Traits');
-  assert.equal(t.sharedPool, 'attrsOrAbilities', 'one pool with the attributes: two of either');
+  assert.equal(t.sharedPool, 'lvl12SpellsOrTraits', 'one pool with the spells: two of either');
   assert.deepEqual(t.entryKinds, ['positive']);
-  // through the sheet's context: two traits fill the level, as two attributes would
+  // through the sheet's context: two traits and two attributes fill the level
   const ctx = { computed: computed(11, ['Lichdom']), openAbilities: 0, openTraits: { all: 5, positive: 5 } };
-  assert.equal(evaluateDraft(st, { ...createDraft(), traits: ['Alert', 'Lucky'] }, CORE_XP_TEMPLATE, ctx).valid, true);
-  assert.equal(evaluateDraft(st, { ...createDraft(), attrs: { Vigor: 2 } }, CORE_XP_TEMPLATE, ctx).valid, true);
-  assert.equal(evaluateDraft(st, { ...createDraft(), traits: ['Alert'] }, CORE_XP_TEMPLATE, ctx).valid, false, 'two picks');
+  assert.equal(evaluateDraft(st, { ...createDraft(), traits: ['Alert', 'Lucky'], attrs: { Vigor: 2 } }, CORE_XP_TEMPLATE, ctx).valid, true);
+  assert.equal(evaluateDraft(st, { ...createDraft(), attrs: { Vigor: 2 } }, CORE_XP_TEMPLATE, ctx).valid, false, 'the two traits are still to pick');
+  assert.equal(evaluateDraft(st, { ...createDraft(), traits: ['Alert'], attrs: { Vigor: 2 } }, CORE_XP_TEMPLATE, ctx).valid, false, 'two picks');
+  const none = { ...ctx, openTraits: { all: 0, positive: 0 } };
+  assert.equal(evaluateDraft(st, { ...createDraft(), attrs: { Vigor: 4 } }, CORE_XP_TEMPLATE, none).valid, true, 'neither open: four attributes');
   st.level = 10;
-  assert.ok(!activeCategories(st, CORE_XP_TEMPLATE, computed(10, ['Lichdom']), { OPEN_ABILITIES: 0 }).some(c => c.id === 'lvl12Traits'), 'level 12 only');
+  assert.ok(!activeCategories(st, CORE_XP_TEMPLATE, computed(10, ['Lichdom']), { OPEN_ABILITIES: 0, OPEN_POSITIVE_TRAITS: 5 }).some(c => c.id === 'lvl12Traits'), 'level 12 only');
 });
 
 test('milestones: the signal of a character with the trait; the cutscene, the sheet changed, the conditions for the fight', () => {
@@ -71,7 +74,7 @@ test('milestones: the signal of a character with the trait; the cutscene, the sh
   assert.deepEqual(a, { conditions: ['Lichdom'] });
   assert.equal(calls[0][0], 'cutscene');
   assert.match(calls[0][1].prompt, /Mara's own flesh/);
-  assert.deepEqual(calls[1], ['patch', 'user', { race: 'Lich', level: 10, traits: { add: ['Lichdom', 'Monster'], remove: ['The Ritual'] } }]);
+  assert.deepEqual(calls[1], ['patch', 'user', { race: 'Lich', ascension: true, level: 10, traits: { add: ['Lichdom', 'Monster'], remove: ['The Ritual'] } }]);
   const d = reachMilestone(r, { name: 'celestial-calling', key: 'n1', who: 'Ilse' }, { ...deps, traitNames: () => ['Blessed Virgin'] });
   assert.deepEqual(d, { conditions: ['Ascension'] });
   calls.length = 0;

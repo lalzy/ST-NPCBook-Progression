@@ -32,7 +32,7 @@ test('the rules: a narrative milestone, its key and its instruction (only for th
   assert.equal(m.trait, 'The Last Supper');
   assert.equal(m.narrative.key, 'self_devoured');
   assert.equal(m.narrative.count, 3);
-  assert.deepEqual(narrativeKeys(r), ['self_devoured']);
+  assert.deepEqual(narrativeKeys(r), ['self_devoured', 'devoured_human'], 'the Maw\'s and the Fenrir\'s (Feral) narrative keys');
   assert.equal(narrativeInstructions(r, [{ name: 'Mara', traitNames: ['Gourmet'] }]), '', 'nobody with the trait: nothing told');
   const told = narrativeInstructions(r, [{ name: 'Grub', traitNames: ['The Last Supper'] }, { name: 'Mara', traitNames: [] }]);
   assert.match(told, /Grub/);

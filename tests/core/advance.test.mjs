@@ -34,10 +34,10 @@ test('Core XP resources contain only xp, while category allowances are strictly 
   assert.equal(commit.nextState.resources.xp, 0);
   assert.deepEqual(commit.patch.traits, { add: ['Alert'] });
 
-  // Level 7 -> 8: +2 attributes
-  st.level = 7;
-  st.resources.xp = 7000;
-  assert.deepEqual(describeWaitingAdvancement(st, CORE_XP_TEMPLATE).lines, ['+2 Attributes', '+50 Skill Points']);
+  // Level 6 -> 7: +2 attributes (CORE-RULES.md)
+  st.level = 6;
+  st.resources.xp = 6000;
+  assert.deepEqual(describeWaitingAdvancement(st, CORE_XP_TEMPLATE).lines, ['+2 Attributes', '+30 Skill Points']);
 });
 
 test('point-buy rejects overspending budget and builds atomic patch when valid', () => {

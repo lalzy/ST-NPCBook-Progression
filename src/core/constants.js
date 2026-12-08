@@ -15,5 +15,5 @@ export const DEFAULTS = {
   instrPosition: 1, // 0: after main, 1: in-chat @ depth, 2: before main
   instrDepth: 4,
   instrRole: 0,     // 0: system, 1: user, 2: assistant
-  rulesTemplates: null, // { active, items: { [id]: { name, rules } } } (shared block); built-ins are never stored
+  rulesTemplates: { active: 'core-xp', items: {} }, // edited in NPC Book's TTRPG Rules drawer; built-ins are never stored
 };

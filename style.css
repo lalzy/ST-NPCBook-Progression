@@ -472,15 +472,15 @@
   border-top: 1px solid var(--SmartThemeBorderColor, #3a3e48);
 }
 
-/* Level 10 Apex Two-Act Rite (Archetype = Gold, Ascension = Purple) */
+/* Level 10 Apex Two-Act Rite */
 .npcb-apex-shell {
-  border-color: rgba(227, 169, 75, 0.58);
-  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.72), 0 0 28px rgba(227, 169, 75, 0.22);
+  border-color: rgba(168, 85, 247, 0.55);
+  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.72), 0 0 28px rgba(168, 85, 247, 0.22);
 }
 .npcb-apex-mhead {
   background:
-    radial-gradient(ellipse 80% 120% at 45% -20%, rgba(227, 169, 75, 0.24), transparent 65%),
-    radial-gradient(ellipse 60% 100% at 85% 110%, rgba(245, 158, 11, 0.14), transparent 60%);
+    radial-gradient(ellipse 80% 120% at 45% -20%, rgba(168, 85, 247, 0.24), transparent 65%),
+    radial-gradient(ellipse 60% 100% at 85% 110%, rgba(227, 169, 75, 0.16), transparent 60%);
 }
 .npcb-apex-ico { color: var(--SmartThemeQuoteColor, #e3a94b); margin-right: 4px; }
 .npcb-apex-badge-lvl {
@@ -515,8 +515,8 @@
 .npcb-apex-step:hover { opacity: 1; }
 .npcb-apex-step.active {
   opacity: 1;
-  border-color: #e3a94b;
-  background: rgba(227, 169, 75, 0.18);
+  border-color: #a855f7;
+  background: rgba(168, 85, 247, 0.18);
 }
 .npcb-apex-step-num {
   width: 20px;
@@ -530,8 +530,8 @@
   background: rgba(255, 255, 255, 0.12);
 }
 .npcb-apex-step.active .npcb-apex-step-num {
-  background: #e3a94b;
-  color: #1b1406;
+  background: #a855f7;
+  color: #fff;
 }
 .npcb-apex-stage {
   display: flex;
@@ -570,10 +570,10 @@
   font-size: .92em;
   text-transform: uppercase;
   letter-spacing: .06em;
-  color: #f3c96b;
+  color: #c084fc;
 }
 .npcb-apex-section-reach .npcb-apex-sechead h4 {
-  color: #fde68a;
+  color: var(--SmartThemeQuoteColor, #e3a94b);
 }
 .npcb-apex-grid {
   display: grid;
@@ -591,31 +591,28 @@
   background: rgba(0, 0, 0, 0.25);
   transition: border-color .15s, box-shadow .15s, transform .15s;
 }
-/* Archetype card = Gold */
 .npcb-apex-def {
-  border-color: rgba(227, 169, 75, 0.52);
-  background: radial-gradient(ellipse 80% 90% at 100% 0%, rgba(227, 169, 75, 0.16), rgba(0, 0, 0, 0.25) 65%);
+  border-color: rgba(168, 85, 247, 0.45);
+  background: radial-gradient(ellipse 80% 90% at 100% 0%, rgba(168, 85, 247, 0.14), rgba(0, 0, 0, 0.25) 65%);
 }
-/* Ascension card = Purple (mirrors Archetype card structure) */
 .npcb-apex-asc {
-  border-color: rgba(168, 85, 247, 0.52);
-  background: radial-gradient(ellipse 80% 90% at 100% 0%, rgba(168, 85, 247, 0.18), rgba(0, 0, 0, 0.25) 65%);
+  border-color: rgba(227, 169, 75, 0.55);
+  background:
+    radial-gradient(ellipse 90% 90% at 100% 0%, rgba(217, 119, 6, 0.18), transparent 65%),
+    radial-gradient(ellipse 80% 80% at 0% 100%, rgba(220, 38, 38, 0.12), rgba(0, 0, 0, 0.25) 65%);
 }
 .npcb-apex-reach {
   border-style: dashed;
   border-color: rgba(227, 169, 75, 0.45);
   background: rgba(0, 0, 0, 0.22);
 }
-.npcb-apex-asc.npcb-apex-reach {
-  border-color: rgba(168, 85, 247, 0.45);
-}
 .npcb-apex-crowned {
-  border-color: #f3c96b;
-  box-shadow: 0 0 0 1px rgba(243, 201, 107, 0.6), 0 0 22px rgba(227, 169, 75, 0.38);
+  border-color: #c084fc;
+  box-shadow: 0 0 0 1px rgba(192, 132, 252, 0.55), 0 0 22px rgba(168, 85, 247, 0.35);
 }
 .npcb-apex-asc.npcb-apex-crowned {
-  border-color: #c084fc;
-  box-shadow: 0 0 0 1px rgba(192, 132, 252, 0.6), 0 0 22px rgba(168, 85, 247, 0.38);
+  border-color: #f3c96b;
+  box-shadow: 0 0 0 1px rgba(243, 201, 107, 0.55), 0 0 22px rgba(227, 169, 75, 0.35);
 }
 .npcb-apex-card-top {
   display: flex;
@@ -633,11 +630,10 @@
   text-transform: uppercase;
   letter-spacing: .05em;
 }
-.npcb-apex-pill-def { background: rgba(227, 169, 75, 0.22); color: #fde68a; border: 1px solid rgba(227, 169, 75, 0.5); }
-.npcb-apex-pill-asc { background: rgba(168, 85, 247, 0.22); color: #e9d5ff; border: 1px solid rgba(168, 85, 247, 0.5); }
+.npcb-apex-pill-def { background: rgba(168, 85, 247, 0.22); color: #d8b4fe; border: 1px solid rgba(168, 85, 247, 0.4); }
+.npcb-apex-pill-asc { background: rgba(227, 169, 75, 0.22); color: #f6ce76; border: 1px solid rgba(227, 169, 75, 0.45); }
 .npcb-apex-status-ok { color: #6ee7b7; font-weight: 700; }
-.npcb-apex-status-crowned { color: #fde68a; font-weight: 800; }
-.npcb-apex-asc .npcb-apex-status-crowned { color: #e9d5ff; }
+.npcb-apex-status-crowned { color: #f6ce76; font-weight: 800; }
 .npcb-apex-status-gap { color: #f6ce76; font-weight: 600; font-family: var(--monoFontFamily, monospace); }
 .npcb-apex-lore { font-style: italic; opacity: .78; font-size: .88em; }
 .npcb-apex-desc { font-size: .9em; line-height: 1.42; }
@@ -648,13 +644,8 @@
   white-space: nowrap;
 }
 .npcb-apex-crown-btn {
-  border-color: rgba(227, 169, 75, 0.65) !important;
-  color: #fde68a !important;
+  border-color: rgba(168, 85, 247, 0.6) !important;
   white-space: nowrap;
-}
-.npcb-apex-asc .npcb-apex-crown-btn {
-  border-color: rgba(168, 85, 247, 0.65) !important;
-  color: #e9d5ff !important;
 }
 .npcb-apex-bonus { margin-top: 4px; }
 

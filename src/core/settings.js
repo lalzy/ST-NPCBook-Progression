@@ -1,8 +1,7 @@
-// The active ruleset: the rules templates (the shared block, src/ui/rulesTemplates.js) in this extension's settings.
+// The active ruleset: the rules templates in this extension's settings (edited in NPC Book's TTRPG Rules drawer).
 // Built-ins (Core Threshold XP, Core Point-Buy, Blank) come from code and are never stored.
 import { settings } from './context.js';
 import { BUILTIN_TEMPLATES, normalizeRules } from '../rules/ruleset.js';
-import { templateRules } from '../ui/rulesTemplates.js';
 
 /** Built-in templates in the shared shape; the first is used when nothing else is active. */
 export const BUILT_INS = Object.entries(BUILTIN_TEMPLATES)
@@ -24,7 +23,7 @@ function activeRaw() {
   const id = activeTemplateId();
   const st = templateStore();
   const name = BUILT_INS.find(b => b.id === id)?.name || st.items[id]?.name;
-  return { ...templateRules(st, BUILT_INS, id), name };
+  return { ...structuredClone(BUILT_INS.find(b => b.id === id)?.rules ?? st.items[id].rules), name };
 }
 
 export function activeRules() {

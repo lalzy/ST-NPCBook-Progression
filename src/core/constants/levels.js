@@ -13,12 +13,12 @@ export const CORE_CATEGORIES = [
       cost: {},
     },
     {
-      // levels 5 and 8: +1 attribute or +1 spell (one pool)
+      // levels 5 and 9: +1 attribute or +1 spell (one pool)
       id: 'choiceAttrs',
       kind: 'attributes',
       label: 'Attribute or Spell: Attribute',
       unitLabel: 'Attribute',
-      availableWhen: '{NEXT_LEVEL} == 5 or {NEXT_LEVEL} == 8',
+      availableWhen: '{NEXT_LEVEL} == 5 or {NEXT_LEVEL} == 9',
       budget: '1',
       sharedPool: 'attrOrAbility',
       minDelta: 0,
@@ -69,12 +69,12 @@ export const CORE_CATEGORIES = [
       cost: {},
     },
     {
-      // levels 3, 9 and 11: +1 trait or +1 spell (one pool)
+      // levels 3, 8 and 11: +1 trait or +1 spell (one pool)
       id: 'choiceTraits',
       kind: 'traits',
       label: 'Trait or Spell: Trait',
       unitLabel: 'Trait',
-      availableWhen: '({NEXT_LEVEL} == 3 or {NEXT_LEVEL} == 9 or {NEXT_LEVEL} == 11) and {OPEN_POSITIVE_TRAITS} != 0',
+      availableWhen: '({NEXT_LEVEL} == 3 or {NEXT_LEVEL} == 8 or {NEXT_LEVEL} == 11) and {OPEN_POSITIVE_TRAITS} != 0',
       budget: '1',
       sharedPool: 'traitOrAbility',
       maxPicks: 1,
@@ -121,7 +121,7 @@ export const CORE_CATEGORIES = [
       kind: 'abilities',
       label: 'Attribute or Spell: Spell',
       unitLabel: 'Spell',
-      availableWhen: '({NEXT_LEVEL} == 5 or {NEXT_LEVEL} == 8) and {OPEN_ABILITIES} != 0',
+      availableWhen: '({NEXT_LEVEL} == 5 or {NEXT_LEVEL} == 9) and {OPEN_ABILITIES} != 0',
       budget: '1',
       sharedPool: 'attrOrAbility',
       maxPicks: 1,
@@ -132,19 +132,19 @@ export const CORE_CATEGORIES = [
       kind: 'abilities',
       label: 'Trait or Spell: Spell',
       unitLabel: 'Spell',
-      availableWhen: '({NEXT_LEVEL} == 3 or {NEXT_LEVEL} == 9 or {NEXT_LEVEL} == 11) and {OPEN_ABILITIES} != 0',
+      availableWhen: '({NEXT_LEVEL} == 3 or {NEXT_LEVEL} == 8 or {NEXT_LEVEL} == 11) and {OPEN_ABILITIES} != 0',
       budget: '1',
       sharedPool: 'traitOrAbility',
       maxPicks: 1,
       cost: {},
     },
     {
-      // levels 3, 9 and 11 with neither a positive trait nor a spell open: +1 attribute fallback
+      // levels 3, 8 and 11 with neither a positive trait nor a spell open: +1 attribute fallback
       id: 'choiceTraitFallbackAttrs',
       kind: 'attributes',
       label: 'No trait or spell open: Attribute',
       unitLabel: 'Attribute',
-      availableWhen: '({NEXT_LEVEL} == 3 or {NEXT_LEVEL} == 9 or {NEXT_LEVEL} == 11) and {OPEN_POSITIVE_TRAITS} == 0 and {OPEN_ABILITIES} == 0',
+      availableWhen: '({NEXT_LEVEL} == 3 or {NEXT_LEVEL} == 8 or {NEXT_LEVEL} == 11) and {OPEN_POSITIVE_TRAITS} == 0 and {OPEN_ABILITIES} == 0',
       budget: '1',
       minDelta: 0,
       maxPerAdvance: 1,

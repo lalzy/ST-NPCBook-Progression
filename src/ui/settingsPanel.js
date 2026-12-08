@@ -1,11 +1,10 @@
 // Extensions -> NPC Book - Progression settings panel (Enabled, Debug toggle, Injection drawer). The ruleset templates are in
-// Progression's tab of the TTRPG Rules drawer (the shared block, ./rulesTemplates.js).
+// Progression's section of NPC Book's TTRPG Rules drawer (NPCBook.ttrpgRules, NPC Book API 27).
 import { MACRO_INSTR, TITLE, VERSION } from '../core/constants.js';
 import { settings, saveSettings } from '../core/context.js';
 import { buildDebugSnapshot, clearDebugLogs } from '../core/debug.js';
 import { BUILT_INS, templateStore, applyActiveRules } from '../core/settings.js';
 import { BLANK_TEMPLATE, validateRules } from '../rules/ruleset.js';
-import { mountRulesTemplates } from './rulesTemplates.js';
 import { buildProgressionInstructions } from '../prompt/instructions.js';
 import { updateAutoInjection } from '../prompt/injection.js';
 import { installProgressionPmEntry, renderPmStatus } from '../prompt/promptManager.js';
@@ -177,8 +176,8 @@ export function mountSettingsPanel() {
     globalThis.toastr?.info?.(`<pre style="white-space:pre-wrap;max-height:50vh;overflow:auto">${esc(text)}</pre>`, `${TITLE} — Prompt Preview`, { timeOut: 15000 });
   });
 
-  // the ruleset templates: Progression's tab of the TTRPG Rules drawer
-  mountRulesTemplates({
+  // the ruleset templates: Progression's section of NPC Book's TTRPG Rules drawer, once NPC Book is up
+  const mountTemplates = (api) => api.ttrpgRules.mountTemplates({
     section: { id: 'progression', label: 'Progression', icon: 'fa-arrow-up-right-dots', order: 40 },
     title: 'Ruleset templates',
     prefix: 'npcb_prog',
@@ -198,6 +197,8 @@ export function mountSettingsPanel() {
     },
     exportName: 'progression-rules',
   });
+  if (window.NPCBook) mountTemplates(window.NPCBook);
+  else document.addEventListener('npcbook:ready', (e) => mountTemplates(e.detail), { once: true });
 
   syncInjectMode();
   renderDebugBox();
